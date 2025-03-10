@@ -1,0 +1,4 @@
+Import('env')
+
+env_gail = env.Clone()
+env_gail.add_source_files(env.modules_sources, "*.cpp") # includes all cpp files to the build
