@@ -1,4 +1,22 @@
-Import('env')
+#!/usr/bin/env python
+from misc.utility.scons_hints import *
 
-env_gail = env.Clone()
+Import("env")
+Import("env_modules")
+
+env_gail = env_modules.Clone()
+
+# Thirdparty source files
+
+thirdparty_obj = []
+
+# Godot source files
+
+module_obj = []
+
 env_gail.add_source_files(env.modules_sources, "*.cpp") # includes all cpp files to the build
+#env_gail.add_source_files(module_obj, "*.cpp")
+env.modules_sources += module_obj
+
+# Needed to force rebuilding the module files when the thirdparty library is updated.
+env.Depends(module_obj, thirdparty_obj)
