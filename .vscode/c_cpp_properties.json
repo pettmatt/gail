@@ -4,7 +4,7 @@
             "name": "Linux",
             "includePath": [
                 "${workspaceFolder}/**",
-                "${env:GODOT_SRC}",
+                "${env:GODOT_SRC}/core",
                 "${env:GODOT_SRC}/modules/gail"
             ],
             "defines": [],
