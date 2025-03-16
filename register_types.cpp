@@ -1,6 +1,6 @@
 #include "register_types.h"
 
-// #include "core/object/class_db.h"
+#include "core/object/class_db.h"
 #include "gail.h"
 
 void initialize_gail_module(ModuleInitializationLevel t_level) {
@@ -8,7 +8,7 @@ void initialize_gail_module(ModuleInitializationLevel t_level) {
 		return;
 	}
 
-	ClassDB::register_class<GAIL>();
+	ClassDB::register_class<Gail>();
 }
 
 void uninitialize_gail_module(ModuleInitializationLevel t_level) {

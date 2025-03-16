@@ -1,10 +1,10 @@
 #ifndef GAIL_H
 #define GAIL_H
 
-#include "core/object/gail_test.h"
+#include "core/object/ref_counted.h"
 
-class GAIL : public GailTest {
-	GDCLASS(GAIL, GailTest);
+class Gail : public RefCounted {
+	GDCLASS(Gail, RefCounted);
 
 	protected:
 		static void _bind_methods();
@@ -12,7 +12,7 @@ class GAIL : public GailTest {
 	public:
 		bool do_test(String t_txt);
 
-		GAIL();
+		Gail();
 };
 
 #endif
