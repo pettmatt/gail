@@ -4,8 +4,8 @@
             "name": "Linux",
             "includePath": [
                 "${workspaceFolder}/**",
-                "${env:GODOT_SRC}/core",
-                "${env:GODOT_SRC}/modules/gail"
+                "${env:GODOT_SRC}",
+                "${env:GODOT_SRC}platform/linuxbsd"
             ],
             "defines": [],
             "compilerPath": "/usr/bin/gcc",
