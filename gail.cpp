@@ -1,6 +1,6 @@
 #include "gail.h"
 
-bool Gail::do_test(String t_txt) {
+String Gail::do_test(String t_txt) {
 	//convert Godot String to Godot CharString to C string
 	return t_txt.ascii().get_data();
 }

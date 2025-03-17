@@ -6,13 +6,12 @@
 class Gail : public RefCounted {
 	GDCLASS(Gail, RefCounted);
 
-	protected:
-		static void _bind_methods();
+protected:
+	static void _bind_methods();
 
-	public:
-		bool do_test(String t_txt);
-
-		Gail();
+public:
+	String do_test(String t_txt);
+	Gail();
 };
 
 #endif
