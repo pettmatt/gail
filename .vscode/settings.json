@@ -1,0 +1,10 @@
+{
+	"files.associations": {
+		"*.erd": "json",
+		"*.vuerd": "json",
+		"*.html": "html",
+		"ostream": "cpp",
+		"vector": "cpp",
+		"memory": "cpp"
+	}
+}
