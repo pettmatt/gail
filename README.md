@@ -11,6 +11,8 @@ Sources:
 
 *Make sure to follow official guides. When this intruction was written the Gail module was placed in modules directory.*
 
+Command for compiling the engine with its modules.
+
 ```bash
 scons platform=linux
 ```
