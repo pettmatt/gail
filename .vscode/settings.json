@@ -5,6 +5,7 @@
 		"*.html": "html",
 		"ostream": "cpp",
 		"vector": "cpp",
-		"memory": "cpp"
+		"memory": "cpp",
+		"random": "cpp"
 	}
 }
