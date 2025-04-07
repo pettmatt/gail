@@ -4,3 +4,6 @@
 # Godot
 *.*.editor.x86_64.o
 /**/*.*.editor.x86_64.o
+
+# Personal docs
+*odo.md
