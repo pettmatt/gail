@@ -1,6 +1,6 @@
 class AIActionBase {
 public:
-	virtual bool Init(const AICreationData& cd) = 0;
+	virtual bool Init(const AICreationData& CreationData) = 0;
 
 	// Called when the action starts/stops execution
 	virtual void Select() {}
