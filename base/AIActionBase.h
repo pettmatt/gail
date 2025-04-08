@@ -7,7 +7,7 @@ class AIActionBase : public RefCounted {
 	GDCLASS(AIActionBase, RefCounted);
 
 public:
-	bool Init(const AICreationData& CreationData);
+	// bool Init(const AICreationData& CreationData);
 	void Select();
     void Deselect();
     void Update();
