@@ -1,10 +1,10 @@
 #ifndef GAIL_H
 #define GAIL_H
 
-#include "base/AIActionBase.h"
-#include "base/AICharacter.h"
-#include "base/AIWorld.h"
 #include "core/object/ref_counted.h"
+#include "base/AIActionBase.h"
+#include "base/Character.h"
+#include "base/World.h"
 
 class Gail : public AIActionBase {
 	GDCLASS(Gail, RefCounted);

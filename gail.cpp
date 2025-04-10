@@ -15,6 +15,3 @@ void Gail::_bind_methods() {
 
 // ------------------------------------------------------------------
 // This file should expose only necessary methods to the game engine.
-
-AISettings::AICharacter Character(AISettings::AICharacter newCharacter) {};
-AISettings::AIWorld World(AISettings::AIWorld newWorld) {};

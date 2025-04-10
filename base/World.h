@@ -5,12 +5,13 @@
 #include "types/AIInitTypes.h"
 
 class World {
-private:
-	AISettings::AIWorld world;
-
 public:
-	World(AISettings::AIWorld newWorld);
-	AISettings::AIWorld get_world();
+	static World newWorld() {
+		return World();
+	};
+	World();
+
+	AISettings::World get_world() {};
 };
 
 #endif

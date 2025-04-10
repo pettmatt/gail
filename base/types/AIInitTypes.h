@@ -5,7 +5,7 @@
 
 namespace AISettings {
 
-	struct AICharacter {
+	struct Character {
 		String name; 	// Does the AI need access to these parameters?
 		String race; 	// Race could be used to change how AIs behave towards other races.
 		int id; 		// Might be useless.
@@ -14,7 +14,7 @@ namespace AISettings {
 		Vector3 position;
 	};
 
-	struct AIWorld {};
+	struct World {};
 
 }
 

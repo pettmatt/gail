@@ -1,10 +1,6 @@
-#include "AICharacter.h"
+#include "Character.h"
 
-AISettings::AICharacter character;
-
-Character::Character(AISettings::AICharacter newCharacter): Character(newCharacter) {
-	character
-}
+Character::Character() {}
 
 // The AI should have a state-machine that chooses what the AI does.
 // But for testing this structure is fine for now.
@@ -18,16 +14,16 @@ Vector3 move_with_intent(Vector3 range[], Vector3 goal) {
 	// Goal should be put to the local blackboard.
 }
 
-Vector3 move_flee(AISettings::AICharacter target) {
+Vector3 move_flee(AISettings::Character target) {
 	// Should calculate the target point, which is the save point to flee to.
-	return character.position - target.position;
+	// return character.position - target.position;
 }
 
-void move_arrive(AISettings::AICharacter target) {
+void move_arrive(AISettings::Character target) {
 	float maxSpeed = 10.0f;
 	float stoppingRadius = 0.5f;
 	float timeToTarget = 0.25f;
-	Vector3 velocity = target.position - character.position;
+	Vector3 velocity = target.position; // - character.position;
 
 	if (velocity.length() < stoppingRadius) {
 		return;
