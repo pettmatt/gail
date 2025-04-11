@@ -1,8 +1,8 @@
-#ifndef AI_WORLD_H
-#define AI_WORLD_H
+#ifndef WORLD_H
+#define WORLD_H
 
 #include "core/object/ref_counted.h"
-#include "types/AIInitTypes.h"
+#include "types/InitTypes.h"
 
 class World {
 public:
@@ -11,7 +11,7 @@ public:
 	};
 	World();
 
-	AISettings::World get_world() {};
+	Types::TWorld get_world();
 };
 
 #endif
