@@ -1,7 +1,4 @@
-#include <iostream>
-#include "simdjson.h"
-
-using namespace simdjson;
+#include "json-parser.h"
 
 namespace jsonparser {
 	ondemand::document json_parse(std::string_view filename) {
