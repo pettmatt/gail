@@ -6,10 +6,12 @@
 
 class World {
 public:
-	static World newWorld() {
-		return World();
-	};
+	Vector3 shape[100];
+	Vector3 heights[100];
+	Vector3 lows[100];
+
 	World();
+	World(Types::TWorld worldDetails);
 
 	Types::TWorld get_world();
 };

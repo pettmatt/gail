@@ -15,3 +15,11 @@ void Gail::_bind_methods() {
 
 // ------------------------------------------------------------------
 // This file should expose only necessary methods to the game engine.
+
+Character Gail::create_character(Types::TCharacter characterDetails) {
+	return Character(characterDetails);
+}
+
+World Gail::create_world(Types::TWorld worldDetails) {
+	return World(worldDetails);
+}

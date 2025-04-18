@@ -1,6 +1,30 @@
 #include "Character.h"
+#include "uuid_v4.h"
+#include "json-parser.h"
 
-Character::Character() {}
+UUIDv4::UUIDGenerator<std::mt19937_64> uuidGenerator;
+UUIDv4::UUID uuid = uuidGenerator.getUUID();
+
+using namespace jsonparser;
+
+ondemand::document placeholder = json_parse("values/placeholder.json");
+
+Character::Character() {
+	id = uuid.bytes();
+	name.firstName = String(placeholder["character"]["name"]["first"]);
+	name.lastName = String(placeholder["character"]["name"]["last"]);
+	race = String(placeholder["character"]["race"]);
+}
+
+Character::Character(Types::TCharacter characterDetails) : Character() {
+	id = uuid.bytes();
+	name.firstName = characterDetails.name.firstName;
+	name.lastName = characterDetails.name.lastName;
+	homeTown = characterDetails.homeTown;
+	race = characterDetails.race;
+	std::fill_n(characterDetails.skills, std::size(characterDetails.skills), skills);
+	std::fill_n(characterDetails.motives, std::size(characterDetails.motives), motives);
+}
 
 // The AI should have a state-machine that chooses what the AI does.
 // But for testing this structure is fine for now.

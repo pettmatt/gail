@@ -14,6 +14,8 @@ protected:
 
 public:
 	String do_test(String t_txt);
+	Character create_character(Types::TCharacter characterDetails);
+	World create_world(Types::TWorld worldDetails);
 };
 
 #endif
