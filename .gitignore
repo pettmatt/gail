@@ -1,9 +1,3 @@
-/__pycache__
-
-# Binaries or other files that are generated on build
-# Godot
-*.*.editor.x86_64.o
-/**/*.*.editor.x86_64.o
-
-# Personal docs
-*odo.md
+/target
+*odo.*
+temp
