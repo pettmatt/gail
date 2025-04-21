@@ -7,6 +7,8 @@ Sources:
 
 ## Including to environment
 
-The `src/lib.rs` file should encapsulate the integration logic and should be the only file to be changed when integrating to a new environment.
+The files in `src/` and `src/base/` directory's root should encapsulate the library itself and should contain the files that might need some changes when integrating to a new environment.
 
 ### Godot
+
+Make sure to follow [Godot 4 binding setup docs](https://godot-rust.github.io/book/intro/setup.html) for setting up proper Godot Rust environment.
