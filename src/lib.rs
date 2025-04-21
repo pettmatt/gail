@@ -1,27 +1,21 @@
+#![allow(unused)]
 use godot::prelude::*;
+
+pub mod base;
 
 struct Gail;
 
-#[derive(GodotClass)]
-#[class(init, internal)]
-struct World {
-	shape: i64,
-	range: [f64; 2]
-}
-
-#[godot_api]
-impl World {
-	fn init() -> Self {
-        godot_print!("Hello, world! Says Gail.");
-
-        Self {
-            shape: 300,
-			range: [2.2, 4.0]
-        }
-    }
-}
-
 #[gdextension]
-unsafe impl ExtensionLibrary for Gail {
+unsafe impl ExtensionLibrary for Gail {}
 
+#[cfg(test)]
+mod tests {
+	use super::*;
+	use crate::base::Base;
+
+	#[test]
+	fn gail_exposed_correctly() {
+		// let result = Base;
+		// assert_eq!(result, Base);
+	}
 }
