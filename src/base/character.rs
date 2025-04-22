@@ -1,5 +1,4 @@
 use std::rc::Rc;
-use rand::Rng;
 use godot::prelude::*;
 
 #[derive(Default, PartialEq, Debug)]
@@ -12,22 +11,6 @@ pub struct Range {
 	starting_corner: Vector3,
 	ending_corner: Vector3
 }
-
-impl Range {
-	fn calculate_area(&self) -> f32 {
-		self.ending_corner.x * self.starting_corner.z
-	}
-}
-
-// impl<T, const N: usize> Range<T, N> {
-// 	fn new(inner: Vec<T>) -> Result<Self, Vec<T>> {
-// 		if inner.len() <= N {
-// 			Ok(Range { inner })
-// 		} else {
-// 			Err(inner)
-// 		}
-// 	}
-// }
 
 #[derive(GodotClass, PartialEq, Debug)]
 #[class(init, internal)]
@@ -68,6 +51,8 @@ impl Character {
 
 	pub fn move_random(range: Range, y_axis: f32) -> Vector3 {
 		// Generates random vector3 positions within a certain range.
+		// Todo: Add minimum range, so the NPCs don't walk 0.1 meters.
+		use rand::Rng;
 		let (max_height, min_width) = (range.starting_corner.z, range.starting_corner.x);
 		let (min_height, max_width) = (range.ending_corner.z, range.ending_corner.x);
 
@@ -75,13 +60,23 @@ impl Character {
 		let z = rng.random_range(min_height..max_height);
 		let x = rng.random_range(min_width..max_width);
 
-		Vector3::new(x, y_axis, z)
+		Vector3::new(x, y_axis, z) // Check distance between current position before returning.
 	}
 
-	pub fn move_to_goal(goal: Vector3) -> Vec<Vector3> {
+	pub fn move_to_goal(&self, goal: Vector3, smoothness: i32) -> Vec<Vector3> {
 		// Used to create short distance Path3D object that guides the NPC to their goal.
 		// Short distance is easier to generate and can be tweaked easily if the AI brain sees fit.
-		vec![Vector3::new(0.0, 0.0, 0.0)]
+
+		// Should analize the world and where the NPC could walk. But for now let's generate x amount of Vectors that are used to generate Path3D in the engine itself.
+		let direction: Vector3 = self.position.direction_to(goal);
+		let route_points: Vec<_> = (1..7).collect();
+		let step_length = 5.0 * smoothness as f32;
+
+		let vectors: Vec<Vector3> = route_points.iter().map(|&value| {
+			direction + Vector3::new(step_length, 0.0, step_length)
+		}).collect();
+
+		vectors
 	}
 
 	pub fn move_flee() {}
