@@ -1,6 +1,7 @@
 #![allow(unused)]
 use godot::prelude::*;
 
+mod utility;
 mod base {
 	mod character;
 	mod world;
