@@ -8,3 +8,4 @@ crate-type = ["cdylib"]  # Compile this crate to a dynamic C library.
 
 [dependencies]
 godot = "0.2.4"
+rand = "0.9.1"
