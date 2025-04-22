@@ -1,7 +1,10 @@
 #![allow(unused)]
 use godot::prelude::*;
 
-pub mod base;
+mod base {
+	mod character;
+	mod world;
+}
 
 struct Gail;
 
@@ -11,7 +14,7 @@ unsafe impl ExtensionLibrary for Gail {}
 #[cfg(test)]
 mod tests {
 	use super::*;
-	use crate::base::Base;
+	// use crate::base::Base;
 
 	#[test]
 	fn gail_exposed_correctly() {
