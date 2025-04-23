@@ -76,6 +76,14 @@ impl Character {
 			direction + Vector3::new(step_length, 0.0, step_length)
 		}).collect();
 
+		// Handling NPC locations:
+		// The agent could call to the "AI system" that tracks NPC locations every time the agent reaches a given vector position.
+		// After reaching the position the AI system could update the NPC position and if needed modify other paths.
+
+		// Dynamically setting how many points agent is given on move_to_goal() call:
+		// The function could handle setting the route point amount by checking how many NPCs there are.
+		// With this the system gets information faster in densily populated areas, which could help NPC path finding.
+
 		vectors
 	}
 
