@@ -12,25 +12,25 @@ lazy_static! {
 	static ref GLOBAL_STRING_HASHMAP: Mutex<HashMap<String, u64>> = Mutex::new(HashMap::new());
 }
 
-pub fn insert_hash_to_map(key: String, value: u64) {
+pub fn insert_to_hashmap(key: String, value: u64) {
 	let mut table = GLOBAL_STRING_HASHMAP.lock().unwrap();
-	table.insert(key, value);
+	table.insert(key.to_lowercase(), value);
 }
 
 pub fn get_from_hashmap(key: String) -> Option<u64> {
     let table = GLOBAL_STRING_HASHMAP.lock().unwrap();
-    table.get(key).cloned()
+    table.get(key.to_lowercase()).cloned()
 }
 
 pub fn hash(string: String) -> u64 {
-	let str: &[u8] = string.as_bytes();
+	let bytes: &[u8] = string.to_lowercase().as_bytes();
 	let hash: u64 = 5381;
 
-	for &c in str {
+	for &c in bytes {
 		hash = ((hash << 5) + hash) + c;
 	}
 
-	insert_hash_to_map();
+	insert_hash_to_map(string, hash);
 
 	hash
 }
