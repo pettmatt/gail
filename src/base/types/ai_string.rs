@@ -6,7 +6,7 @@ use std::sync::Mutex;
 
 // Keep in mind that the hash is used to reference to the string that is located in global table.
 lazy_static! {
-	static ref GLOBAL_STRING_HASHMAP: Mutex<HashMap<String, u64>> = Mutex::new(HashMap::new());
+	static ref GLOBAL_AI_STRING_HASHMAP: Mutex<HashMap<String, u64>> = Mutex::new(HashMap::new());
 }
 
 pub struct AIString {
@@ -20,12 +20,12 @@ impl AIString {
 }
 
 fn insert_to_hashmap(key: String, value: u64) {
-	let mut table = GLOBAL_STRING_HASHMAP.lock().unwrap();
+	let mut table = GLOBAL_AI_STRING_HASHMAP.lock().unwrap();
 	table.insert(key.to_lowercase(), value);
 }
 
 fn get_from_hashmap(key: String) -> Option<u64> {
-    let table = GLOBAL_STRING_HASHMAP.lock().unwrap();
+    let table = GLOBAL_AI_STRING_HASHMAP.lock().unwrap();
     table.get(key.to_lowercase()).cloned()
 }
 
