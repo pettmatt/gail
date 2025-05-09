@@ -9,32 +9,42 @@ mod base {
 }
 
 #[derive(GodotClass, Debug)]
-#[class(init, base=Node3D)]
+#[class(init, tool, base=Node3D)]
 struct Gail {
-	// base: Base<Node3D>,
+	base: Base<Node3D>,
+	#[export]
+	character_node: Option<Gd<Node3D>>,
 	#[export]
 	character_amount: i32,
+	previous_amount: i32,
 }
 
 #[godot_api]
-impl Gail {
-	// fn new(_owner: &Node) -> Self {}
-	#[func]
-	fn property_changed(&self) {
-		godot_print!("Gail::PropertyChanged: {:?}", self);
-	}
-}
+impl Gail {}
 
-fn placeholder_on_change() {
-	// 1) Create hash store for Characters after character JSON is set.
-	let file_path = "../../JSON/npc/unique/characters.json";
-	if let Some(json_data) = utility::json::read_json_file(file_path) {
-		godot_print!("Gail::characters: {:?}", json_data);
-	} else {
-		godot_print!("Gail couldn't parse JSON file: {}", file_path);
-	}
+#[godot_api]
+impl INode3D for Gail {
+	// fn init(base: Base<Node3D>) -> Self {
+	// 	Self {}
+	// }
 
-	// 2) Iterate through the characters to create Godot character nodes (base is passed through Gail node).
+	fn process(&mut self, delta: f64) {
+		if self.previous_amount != self.character_amount {
+			godot_print!("Gail::PropertyChanged::New: {:?}", self);
+			self.previous_amount = self.character_amount;
+
+			// 1) Create hash store for Characters after character JSON is set.
+			let file_path = "JSON/npc/unique/characters.json";
+			if let Some(json_data) = utility::json::read_json_file(file_path) {
+				godot_print!("Gail::characters: {:?}", json_data);
+				// Spawn correct amount of game objects
+				// let node = self.get_character_node().unwrap();
+				// self.base_mut().add_child(&node);
+			} else {
+				godot_print!("Gail couldn't parse JSON file: {}", file_path);
+			}
+		}
+	}
 }
 
 #[gdextension]

@@ -20,7 +20,7 @@ pub mod json {
 	pub fn read_json_file(file_path: &str) -> Option<Variant> {
 		// Load the JSON file as a resource
 		let json_resource: Option<Gd<Resource>> = ResourceLoader::singleton().load(file_path);
-	
+
 		// Check if the resource was loaded successfully
 		if let Some(resource) = json_resource {
 			// Parse the resource as JSON
@@ -29,7 +29,7 @@ pub mod json {
 			let json_data: Variant = json.to_variant();
 			return Some(json_data);
 		}
-	
+
 		None
 	}
 	
