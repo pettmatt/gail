@@ -22,6 +22,11 @@ struct Gail {
 	previous_amount: i32,
 	// Pointers to created Nodes
 	character_instances: Vec<Gd<Node>>,
+	// Controls
+	#[export]
+	run_ai: bool,
+	#[export]
+	ai_initialized: bool
 }
 
 #[godot_api]
@@ -85,11 +90,29 @@ impl INode3D for Gail {
 					}
 				}
 
+				self.ai_initialized = false;
 				godot_print!("Gail created {} characters", count);
 			} else {
 				godot_print!("Gail couldn't parse JSON file: {}", file_path);
 			}
 		}
+
+		// Initialize Gail library (AI manager), so each agent instance can execute run()
+		if !self.ai_initialized {
+			// Create AI manager singleton
+
+			// Create instances based on agent count
+
+			self.ai_initialized = true;
+		}
+
+		// Trigger the AI for each agent
+		if self.run_ai {
+			
+		}
+
+		// Later on:
+		// - use JSON-values to create unique agent instances
 	}
 }
 
