@@ -2,11 +2,15 @@
 use godot::classes::CharacterBody3D;
 use godot::prelude::*;
 use serde::Deserialize;
+use base::singletons::ai_manager::{AIInstance, AIManager, GailAIInstance};
 
 mod utility;
 mod base {
 	pub mod character;
 	mod world;
+	pub mod singletons {
+		pub mod ai_manager;
+	}
 }
 
 const GAIL_AGENT_GROUP: &str = "gail_agent_group";
@@ -20,30 +24,48 @@ struct Gail {
 	#[export]
 	character_amount: i32,
 	previous_amount: i32,
-	// Pointers to created Nodes
-	character_instances: Vec<Gd<Node>>,
 	// Controls
 	#[export]
 	run_ai: bool,
 	#[export]
-	ai_initialized: bool
+	ai_initialized: bool,
+	ai_manager: AIManager<GodotAIInstance>
 }
 
 #[godot_api]
 impl Gail {
 	#[func]
-	fn retrieve_gail_agent_nodes(&mut self) {
-		let nodes: Array<Gd<Node>> = self.base().get_tree().unwrap().get_nodes_in_group(GAIL_AGENT_GROUP);
+	fn retrieve_gail_agent_nodes(&mut self) -> Array<Gd<Node>> {
+		self.base().get_tree().unwrap().get_nodes_in_group(GAIL_AGENT_GROUP)
+	}
+
+	fn find_agent_node_by_name(&mut self, name: String) -> Option<Gd<Node>> {
+		let node = self.agent_nodes.iter().find_map(|node| {
+			let node_name = node.get(&StringName::from("name")).to_string();
+			if node_name == name {
+				Some(node.clone())
+			} else {
+				None
+			}
+		});
+
+		node
 	}
 }
 
 #[godot_api]
 impl INode3D for Gail {
-	// fn init(base: Base<Node3D>) -> Self {
-	// 	Self {}
-	// }
-
 	fn process(&mut self, _delta: f64) {
+		// Initialize Gail library (AI manager), so each agent instance can execute run()
+		if !self.ai_initialized {
+			// Create AI manager singleton
+			self.ai_manager = AIManager::new();
+
+			// Create instances based on agent count
+		
+			self.ai_initialized = true;
+		}
+
 		// Create agents
 		if self.previous_amount != self.character_amount {
 			godot_print!("Gail::PropertyChanged: {:?}", self);
@@ -75,18 +97,18 @@ impl INode3D for Gail {
 
 						// For some reason the agents are not showing in the scene tree
 
-						for child in self
-							.base()
-							.find_children_ex(&GString::from("*"))
-							.recursive(false)
-							.done()
-							.iter_shared()
-						{
-							godot_print!("Child: {}", child.to_string());
-							self.character_instances.push(child);
-						}
-
 						count = count + 1
+					}
+
+					for child in self
+						.base()
+						.find_children_ex(&GString::from("*"))
+						.recursive(false)
+						.done()
+						.iter_shared() 
+					{
+						godot_print!("Child: {}", child.to_string());
+						self.agent_nodes.push(child);
 					}
 				}
 
@@ -95,15 +117,6 @@ impl INode3D for Gail {
 			} else {
 				godot_print!("Gail couldn't parse JSON file: {}", file_path);
 			}
-		}
-
-		// Initialize Gail library (AI manager), so each agent instance can execute run()
-		if !self.ai_initialized {
-			// Create AI manager singleton
-
-			// Create instances based on agent count
-
-			self.ai_initialized = true;
 		}
 
 		// Trigger the AI for each agent
@@ -115,6 +128,26 @@ impl INode3D for Gail {
 		// - use JSON-values to create unique agent instances
 	}
 }
+
+// Move to lib.rs and use a trait to implement necessary functionalities, so the integration can be done in lib.rs
+#[derive(Default, Debug)]
+struct GodotAIInstance {
+	agent: Box<Gd<Node>>, // Pointer to Godot agent
+	ai_instance: GailAIInstance // Pointer to Gail instance that contains the brain
+}
+
+impl AIInstance for GodotAIInstance {
+	type AgentNode = Box<Gd<Node>>;
+
+	fn new(&self, agent: Self::AgentNode, ai_instance: GailAIInstance) -> Self {
+		Self {
+			agent,
+			ai_instance
+		}
+	}
+}
+
+
 
 #[gdextension]
 unsafe impl ExtensionLibrary for Gail {}
