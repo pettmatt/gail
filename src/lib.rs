@@ -39,18 +39,18 @@ impl Gail {
 		self.base().get_tree().unwrap().get_nodes_in_group(GAIL_AGENT_GROUP)
 	}
 
-	fn find_agent_node_by_name(&mut self, name: String) -> Option<Gd<Node>> {
-		let node = self.agent_nodes.iter().find_map(|node| {
-			let node_name = node.get(&StringName::from("name")).to_string();
-			if node_name == name {
-				Some(node.clone())
-			} else {
-				None
-			}
-		});
+	// fn find_agent_node_by_name(&mut self, name: String) -> Option<Gd<Node>> {
+	// 	let node = self.agent_nodes.iter().find_map(|node| {
+	// 		let node_name = node.get(&StringName::from("name")).to_string();
+	// 		if node_name == name {
+	// 			Some(node.clone())
+	// 		} else {
+	// 			None
+	// 		}
+	// 	});
 
-		node
-	}
+	// 	node
+	// }
 }
 
 #[godot_api]
@@ -108,7 +108,8 @@ impl INode3D for Gail {
 						.iter_shared() 
 					{
 						godot_print!("Child: {}", child.to_string());
-						self.agent_nodes.push(child);
+						let agent_instance = GodotAIInstance::new(Box::new(child), None);
+						self.ai_manager.new_instance(agent_instance);
 					}
 				}
 
@@ -121,7 +122,7 @@ impl INode3D for Gail {
 
 		// Trigger the AI for each agent
 		if self.run_ai {
-			
+			self.ai_manager.run();
 		}
 
 		// Later on:
@@ -133,18 +134,21 @@ impl INode3D for Gail {
 #[derive(Default, Debug)]
 struct GodotAIInstance {
 	agent: Box<Gd<Node>>, // Pointer to Godot agent
-	ai_instance: GailAIInstance // Pointer to Gail instance that contains the brain
+	gail_ai_instance: Option<GailAIInstance>
 }
 
 impl AIInstance for GodotAIInstance {
 	type AgentNode = Box<Gd<Node>>;
 
-	fn new(&self, agent: Self::AgentNode, ai_instance: GailAIInstance) -> Self {
-		Self {
-			agent,
-			ai_instance
-		}
+	fn new(agent: Self::AgentNode, gail_ai_instance: Option<GailAIInstance>) -> Self {
+		GodotAIInstance { agent, gail_ai_instance }
 	}
+
+	fn set_gail_ai_instance(&mut self, gail_instance: GailAIInstance) {
+		self.gail_ai_instance = Some(gail_instance);
+	}
+
+	fn set_agent_decision(&mut self) {}
 }
 
 
