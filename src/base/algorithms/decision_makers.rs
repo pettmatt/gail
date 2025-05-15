@@ -5,16 +5,16 @@ pub mod goap_ida {
 	use std::collections::hash_map::DefaultHasher;
 
 	trait WorldModel: Clone + Eq + Hash {
-		fn next_action(&self) -> Option<dyn Action>;
-		fn apply_action(&mut self, action: &Action);
+		fn next_action(&self) -> Option<Box<dyn Action>>;
+		fn apply_action<A: Action + ?Sized>(&mut self, action: &A);
 	}
 
 	trait Goal {
-		fn is_fulfilled(&self, world_model: &WorldModel) -> bool;
+		fn is_fulfilled<W: WorldModel>(&self, world_model: &W) -> bool;
 	}
 
 	trait Heuristic {
-		fn estimate(&self, world_model: &WorldModel) -> f32;
+		fn estimate<W: WorldModel>(&self, world_model: &W) -> f32;
 	}
 
 	trait Action {
@@ -125,7 +125,8 @@ pub mod goap_ida {
 
 		while current_depth >= 0 {
 			if goal.is_fulfilled(&models[current_depth]) {
-				return (cutoff, actions.get(0).cloned());
+				let action = actions.get(0).unwrap();
+				return (cutoff, Some(*action));
 			}
 
 			// Check if we're at max depth
@@ -149,7 +150,8 @@ pub mod goap_ida {
 			if let Some(next_action) = models[current_depth].next_action() {
 				models.push(models[current_depth].clone());
 				actions.push(next_action);
-				models[current_depth + 1].apply_action(&actions[current_depth]);
+				let action = actions[current_depth];
+				models[current_depth + 1].apply_action(action);
 				costs.push(costs[current_depth] + actions[current_depth].get_cost());
 
 				if !transposition_table.has(&models[current_depth + 1]) {
@@ -173,7 +175,7 @@ pub mod goap_ida {
 			None
 		}
 
-		fn apply_action(&mut self, _action: &Box<dyn Action>) {
+		fn apply_action<A: Action + ?Sized>(&mut self, _action: &A) {
 			// Apply action logic here
 		}
 	}
@@ -181,7 +183,7 @@ pub mod goap_ida {
 	struct MockGoal;
 
 	impl Goal for MockGoal {
-		fn is_fulfilled(&self, _world_model: &MockWorldModel) -> bool {
+		fn is_fulfilled<W: WorldModel>(&self, _world_model: &W) -> bool {
 			false
 		}
 	}
@@ -189,11 +191,12 @@ pub mod goap_ida {
 	struct MockHeuristic;
 
 	impl Heuristic for MockHeuristic {
-		fn estimate(&self, _world_model: &MockWorldModel) -> f32 {
+		fn estimate<W: WorldModel>(&self, _world_model: &W) -> f32 {
 			0.0
 		}
 	}
 
+	#[derive(Debug)]
 	struct MockAction;
 
 	impl Action for MockAction {
@@ -209,6 +212,6 @@ pub mod goap_ida {
 		let max_depth = 10;
 
 		let action = plan_action(world_model, goal, heuristic, max_depth);
-		println!("Action: {:?}", action);
+		// println!("Action: {:?}", action);
 	}
 }
