@@ -19,6 +19,7 @@ pub mod goap_ida {
 
 	trait Action {
 		fn get_cost(&self) -> f32;
+		fn clone_action(&self) -> Box<dyn Action>;
 	}
 
 	struct TranspositionTableEntry<W: WorldModel> {
@@ -125,8 +126,8 @@ pub mod goap_ida {
 
 		while current_depth >= 0 {
 			if goal.is_fulfilled(&models[current_depth]) {
-				let action = actions.get(0).unwrap();
-				return (cutoff, Some(*action));
+				let action: &Box<dyn Action> = actions.get(0).unwrap();
+				return (cutoff, Some(action.clone_action()));
 			}
 
 			// Check if we're at max depth
@@ -150,7 +151,7 @@ pub mod goap_ida {
 			if let Some(next_action) = models[current_depth].next_action() {
 				models.push(models[current_depth].clone());
 				actions.push(next_action);
-				let action = actions[current_depth];
+				let action = &*actions[current_depth];
 				models[current_depth + 1].apply_action(action);
 				costs.push(costs[current_depth] + actions[current_depth].get_cost());
 
@@ -196,12 +197,16 @@ pub mod goap_ida {
 		}
 	}
 
-	#[derive(Debug)]
+	#[derive(Clone)]
 	struct MockAction;
 
 	impl Action for MockAction {
 		fn get_cost(&self) -> f32 {
 			1.0
+		}
+
+		fn clone_action(&self) -> Box<dyn Action> {
+			Box::new(self.clone())
 		}
 	}
 
