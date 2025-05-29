@@ -1,5 +1,5 @@
 pub mod json {
-	use godot::classes::{ResourceLoader, Json};
+	use godot::classes::{file_access, FileAccess, Json, ResourceLoader};
 	use godot::prelude::*;
 	use serde::de::DeserializeOwned;
 	use serde_json::{Result, Value};
@@ -7,30 +7,37 @@ pub mod json {
 	use std::io::Read;
 
 	// Tools to process JSON
-	pub fn read_json_from_file<T: for<'de> serde::Deserialize<'de>>(file_path: &str) -> Result<T> {
+	pub fn read_json_file_os<T: for<'de> serde::Deserialize<'de>>(file_path: &str) -> Result<T> {
 		let mut file = File::open(file_path).unwrap();
 		let mut data = String::new();
 		file.read_to_string(&mut data).unwrap();
 		// TODO: Check the difference between "?" and unwrap().
 	
-		let result: T = serde_json::from_str(&data)?;
+		let result: T = serde_json::from_str(&data).unwrap();
 		Ok(result)
 	}
 
-	pub fn read_json_file(file_path: &str) -> Option<Variant> {
-		// Load the JSON file as a resource
-		let json_resource: Option<Gd<Resource>> = ResourceLoader::singleton().load(file_path);
+	pub fn read_json_file_godot(file_path: &str) -> Option<Variant> {
+		// Note: The file path starts from the root of the Godot project.
+		// Load the JSON file as a resource.
+		// let json_resource: Option<Gd<Resource>> = ResourceLoader::singleton().load(file_path);
 
-		// Check if the resource was loaded successfully
-		if let Some(resource) = json_resource {
-			// Parse the resource as JSON
-			let json = resource.cast::<Json>();
-			// Parse the JSON data into a Variant
-			let json_data: Variant = json.to_variant();
-			return Some(json_data);
-		}
+		// // Check if the resource was loaded successfully
+		// if let Some(resource) = json_resource {
+		// 	// Parse the resource as JSON
+		// 	let json = resource.cast::<Json>();
+		// 	// Parse the JSON data into a Variant
+		// 	let json_data: Variant = json.to_variant();
+		// 	return Some(json_data);
+		// }
 
-		None
+		// None
+		assert!(FileAccess::file_exists(file_path));
+		let file = FileAccess::open(file_path, file_access::ModeFlags::READ)?;
+		let json = file.get_as_text();
+		let mut json_object = Json::new_gd();
+		json_object.parse(&json);
+		Some(json_object.get_data())
 	}
 	
 
@@ -94,5 +101,14 @@ pub mod json {
 				}
 			}
 		}
+	}
+}
+
+// REMOVE if custom vector solution is not needed
+pub mod vectors {
+	pub struct Vector3 {
+		x: i32,
+		y: i32,
+		z: i32
 	}
 }
