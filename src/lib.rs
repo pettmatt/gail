@@ -1,5 +1,5 @@
 #![allow(unused)]
-use godot::classes::CharacterBody3D;
+use godot::{classes::CharacterBody3D, obj::NewAlloc};
 use godot::prelude::*;
 use serde::Deserialize;
 use base::singletons::ai_manager::{AIInstance, AIManager, GailAIInstance};
@@ -10,6 +10,10 @@ mod base {
 	mod world;
 	pub mod singletons {
 		pub mod ai_manager;
+	}
+	pub mod algorithms {
+		pub mod decision_makers;
+		pub mod models;
 	}
 }
 
@@ -56,16 +60,6 @@ impl Gail {
 #[godot_api]
 impl INode3D for Gail {
 	fn process(&mut self, _delta: f64) {
-		// Initialize Gail library (AI manager), so each agent instance can execute run()
-		if !self.ai_initialized {
-			// Create AI manager singleton
-			self.ai_manager = AIManager::new();
-
-			// Create instances based on agent count
-		
-			self.ai_initialized = true;
-		}
-
 		// Create agents
 		if self.previous_amount != self.character_amount {
 			godot_print!("Gail::PropertyChanged: {:?}", self);
@@ -120,6 +114,20 @@ impl INode3D for Gail {
 			}
 		}
 
+		// Initialize Gail library (AI manager), so each agent instance can execute run()
+		if !self.ai_initialized {
+			// Create AI manager singleton
+			self.ai_manager = AIManager::new();
+
+			// Create instances based on agent count
+			for hash in self.ai_manager.get_hashes() {
+				let instance = self.ai_manager.get_instance(hash);
+				// instance.
+			}
+
+			self.ai_initialized = true;
+		}
+
 		// Trigger the AI for each agent
 		if self.run_ai {
 			self.ai_manager.run();
@@ -131,7 +139,7 @@ impl INode3D for Gail {
 }
 
 // Move to lib.rs and use a trait to implement necessary functionalities, so the integration can be done in lib.rs
-#[derive(Default, Debug)]
+#[derive(Debug)]
 struct GodotAIInstance {
 	agent: Box<Gd<Node>>, // Pointer to Godot agent
 	gail_ai_instance: Option<GailAIInstance>
@@ -151,7 +159,14 @@ impl AIInstance for GodotAIInstance {
 	fn set_agent_decision(&mut self) {}
 }
 
-
+impl Default for GodotAIInstance {
+	fn default() -> Self {
+		Self {
+			agent: Box::new(Node::new_alloc()),
+			gail_ai_instance: None
+		}
+	}
+}
 
 #[gdextension]
 unsafe impl ExtensionLibrary for Gail {}
