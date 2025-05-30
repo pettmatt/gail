@@ -1,8 +1,11 @@
 #![allow(unused)]
+use base::algorithms::models::Model as AIModel;
+use base::algorithms::models::humanoid::HumanoidDefault;
 use godot::{classes::CharacterBody3D, obj::NewAlloc};
 use godot::prelude::*;
 use serde::Deserialize;
 use base::singletons::ai_manager::{AIInstance, AIManager, GailAIInstance};
+use std::fmt;
 
 mod utility;
 mod base {
@@ -12,7 +15,6 @@ mod base {
 		pub mod ai_manager;
 	}
 	pub mod algorithms {
-		pub mod decision_makers;
 		pub mod models;
 	}
 }
@@ -31,9 +33,10 @@ struct Gail {
 	// Controls
 	#[export]
 	run_ai: bool,
-	#[export]
 	ai_initialized: bool,
-	ai_manager: AIManager<GodotAIInstance>
+	ai_manager: AIManager<GodotAIInstance, HumanoidDefault>
+
+	// Add dropdown menu for model enums.
 }
 
 #[godot_api]
@@ -119,9 +122,11 @@ impl INode3D for Gail {
 			// Create AI manager singleton
 			self.ai_manager = AIManager::new();
 
-			// Create instances based on agent count
+			// Create Gail instances based on agent count
 			for hash in self.ai_manager.get_hashes() {
-				let instance = self.ai_manager.get_instance(hash);
+				let mut guard = self.ai_manager.global_ai_instances.lock().unwrap();
+				// instance.
+				// let instance = self.ai_manager.get_instance(hash);
 				// instance.
 			}
 
@@ -130,7 +135,7 @@ impl INode3D for Gail {
 
 		// Trigger the AI for each agent
 		if self.run_ai {
-			self.ai_manager.run();
+			// self.ai_manager.run();
 		}
 
 		// Later on:
@@ -142,21 +147,21 @@ impl INode3D for Gail {
 #[derive(Debug)]
 struct GodotAIInstance {
 	agent: Box<Gd<Node>>, // Pointer to Godot agent
-	gail_ai_instance: Option<GailAIInstance>
+	gail_ai_instance: Option<GailAIInstance<HumanoidDefault>>
 }
 
-impl AIInstance for GodotAIInstance {
+impl AIInstance<HumanoidDefault> for GodotAIInstance {
 	type AgentNode = Box<Gd<Node>>;
 
-	fn new(agent: Self::AgentNode, gail_ai_instance: Option<GailAIInstance>) -> Self {
+	fn new(agent: Self::AgentNode, gail_ai_instance: Option<GailAIInstance<HumanoidDefault>>) -> Self {
 		GodotAIInstance { agent, gail_ai_instance }
 	}
 
-	fn set_gail_ai_instance(&mut self, gail_instance: GailAIInstance) {
+	fn set_gail_ai_instance(&mut self, gail_instance: GailAIInstance<HumanoidDefault>) {
 		self.gail_ai_instance = Some(gail_instance);
 	}
 
-	fn set_agent_decision(&mut self) {}
+	fn generate_agent_decision(&mut self) {}
 }
 
 impl Default for GodotAIInstance {
@@ -180,5 +185,13 @@ mod tests {
 	fn gail_exposed_correctly() {
 		// let result = Base;
 		// assert_eq!(result, Base);
+	}
+
+	#[test]
+	fn gail_json_parsing() {
+		let file_path = "JSON/npc/unique/characters.json";
+		if let Some(json_data) = utility::json::read_json_file_godot(file_path) {
+			assert_eq!(json_data, Variant::nil());
+		}
 	}
 }

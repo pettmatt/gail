@@ -1,10 +1,11 @@
 // use lazy_static::lazy_static;
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
+use std::fmt;
 
-use godot::global::print;
-
-use crate::GodotAIInstance;
+use crate::base::algorithms::models::humanoid::HumanoidDefault;
+use crate::base::algorithms::models::Models as ModelKind;
+use crate::base::algorithms::models::Model as AIModel;
 
 // Removed for now. Checking if using managers would be cleaner.
 // lazy_static! {
@@ -12,45 +13,43 @@ use crate::GodotAIInstance;
 // 	static ref GLOBAL_AI_INSTANCE: Mutex<HashMap<String, Box<dyn AIInstance>>> = HashMap::new(); // AI brain and agent
 // }
 
-pub trait AIInstance {
+pub trait AIInstance<M: AIModel> {
 	type AgentNode;
-	fn new(agent: Self::AgentNode, gail_ai_instance: Option<GailAIInstance>) -> Self;
-	fn set_gail_ai_instance(&mut self, gail_intance: GailAIInstance);
-	fn set_agent_decision(&mut self);
-	fn run() {
-		print!("Test run");
-	}
+	fn new(agent: Self::AgentNode, gail_ai_instance: Option<GailAIInstance<M>>) -> Self;
+	fn set_gail_ai_instance(&mut self, gail_intance: GailAIInstance<M>);
+	fn generate_agent_decision(&mut self);
 }
 
-#[derive(Default, Debug)]
-pub struct AIManager<I: AIInstance> {
+#[derive(Debug, Default)]
+pub struct AIManager<I, M: AIModel>
+where I: AIInstance<M>  {
 	hashes: Vec<String>, // Keep for now. Remove if not useful.
-	global_blackboard: Mutex<HashMap<String, String>>,
-	global_ai_instances: Mutex<HashMap<String, Box<I>>>,
-	run_algorithm: Option<i32>
+	global_blackboard: Arc<Mutex<HashMap<String, String>>>,
+	pub global_ai_instances: Arc<Mutex<HashMap<String, Box<I>>>>,
+	_marker: std::marker::PhantomData<M>
 }
 
-impl<I: AIInstance> AIManager<I> {
+impl<I, M> AIManager<I, M>
+where I: AIInstance<M>, M: AIModel {
 	pub fn new() -> Self {
 		let hashes: Vec<String> = Vec::new();
-		let global_blackboard: Mutex<HashMap<String, String>> = Mutex::new(HashMap::new());
-		let global_ai_instances: Mutex<HashMap<String, Box<I>>> = Mutex::new(HashMap::new());
-		let run_algorithm = None;
+		let global_blackboard: Arc<Mutex<HashMap<String, String>>> = Arc::new(Mutex::new(HashMap::new()));
+		let global_ai_instances: Arc<Mutex<HashMap<String, Box<I>>>> = Arc::new(Mutex::new(HashMap::new()));
 
 		AIManager {
 			hashes,
 			global_blackboard,
 			global_ai_instances,
-			run_algorithm
+			_marker: std::marker::PhantomData
 		}
 	}
 
 	pub fn new_instance(&mut self, ai_instance: I) -> String { // gail_instance: GailAIInstance
-		let hash_length = {
+		let hash_length: usize = {
 			let instances = self.global_ai_instances.lock().unwrap();
 			instances.len()
 		};
-		let hash = format!("ai_instance_{}", hash_length);
+		let hash: String = format!("ai_instance_{}", hash_length);
 
 		let mut instance_guard = self.global_ai_instances.lock().unwrap();
 		// Only insert if the key doesn't exist
@@ -62,32 +61,49 @@ impl<I: AIInstance> AIManager<I> {
 		hash
 	}
 
-	pub fn get_instance(&self, hash: &String) -> &Box<I> {
-		let instance = self.global_ai_instances.lock().unwrap();
-		instance.get(hash).unwrap()
+	pub fn get_hashes(&self) -> &Vec<String> {
+		&self.hashes
 	}
 
-	pub fn set_alogrithm(&mut self) {
+	// pub fn get_instance(&self, hash: &String) -> Box<I> {
+	// 	let instance = self.global_ai_instances.lock().unwrap();
+	// 	instance.get(hash).cloned().expect("AI instance value")
+	// }
+}
 
-	}
+pub struct GailAIInstance<M: AIModel> {
+	brain: Mutex<HashMap<String, String>>,
+	ai_model: Option<M>
+}
 
-	pub fn run(&self) {
-		if Some(self.run_algorithm) == None {
-			panic!("Before executing Run() set run_algorithm property.")
-		}
-
-		let ai_decisions = {
-			let mut guard = self.global_ai_instances.lock().unwrap();
-			for (key, value) in guard.iter_mut() {
-				let output = 0; // Just a placeholder for now
-				value.set_agent_decision();
-			}
-		};
+impl<M: AIModel> fmt::Debug for GailAIInstance<M> {
+	fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> fmt::Result {
+		write!(f, "Debug: {:?}", self.brain)
 	}
 }
 
-pub struct GailAIInstance {
-	brain: Mutex<HashMap<String, String>>,
+impl<M: AIModel> GailAIInstance<M> {
+	fn new() -> Self {
+		let ai_model = None;
+		let brain = Mutex::new(HashMap::new());
+
+		Self { brain, ai_model }
+	}
+
+	pub fn set_model(&mut self, model: M) {
+		self.ai_model = Some(model);
+	}
+
+	pub fn run(&self) {
+		let ai_actions = {
+			if self.ai_model.is_none() {
+				panic!("Before executing Run() set ai_model property for every instance.")
+			}
+
+			// let output = 0; // Just a placeholder for now
+			// value.generate_agent_decision();
+		};
+	}
 }
 
 struct AIGlobalManager {}
