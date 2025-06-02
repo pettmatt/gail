@@ -1,6 +1,8 @@
 #![allow(unused)]
+// use convertor::GodotConvertor;
 use base::algorithms::models::Model as AIModel;
 use base::algorithms::models::humanoid::HumanoidDefault;
+use godot::classes::ResourcePreloader;
 use godot::{classes::CharacterBody3D, obj::NewAlloc};
 use godot::prelude::*;
 use serde::Deserialize;
@@ -8,6 +10,7 @@ use base::singletons::ai_manager::{AIInstance, AIManager, GailAIInstance};
 use std::fmt;
 
 mod utility;
+mod convertor;
 mod base {
 	pub mod character;
 	mod world;
@@ -25,6 +28,9 @@ const GAIL_AGENT_GROUP: &str = "gail_agent_group";
 #[class(init, tool, base=Node3D)]
 struct Gail {
 	base: Base<Node3D>,
+	#[export]
+	game_world: Option<Gd<Node3D>>,
+	game_world_processed: (bool, i64),
 	#[export]
 	character_node: Option<Gd<CharacterBody3D>>,
 	#[export]
@@ -62,6 +68,13 @@ impl Gail {
 
 #[godot_api]
 impl INode3D for Gail {
+	fn enter_tree(&mut self) {}
+	fn exit_tree(&mut self) {}
+
+	fn ready(&mut self) {
+		self.game_world_processed = (false, 0)
+	}
+
 	fn process(&mut self, _delta: f64) {
 		// Initialize Gail library (AI manager), so each agent instance can execute run()
 		if !self.ai_initialized {
@@ -139,6 +152,8 @@ impl INode3D for Gail {
 			// self.ai_manager.run();
 		}
 
+		check_if_game_world_changed(&mut self.game_world_processed, &self.game_world);
+
 		// Later on:
 		// - use JSON-values to create unique agent instances
 	}
@@ -146,6 +161,31 @@ impl INode3D for Gail {
 
 #[gdextension]
 unsafe impl ExtensionLibrary for Gail {}
+
+fn check_if_game_world_changed(current_state: &mut (bool, i64), current_world: &Option<Gd<Node3D>>) {
+	let current_world_id = match current_world {
+		Some(ref_value) => ref_value.get("id").clone().hash(),
+		None => -1,
+		_ => -1
+	};
+
+	// World has not been passed to Gail or something weird happened
+	if current_world_id == -1 {
+		return;
+	}
+
+	// By default the current state has a unique number of 0, which indicates that initial processing needs to be done.
+	let initialization_required = current_state.1 == 0;
+	let world_changed = current_state.1 != current_world_id;
+
+	if initialization_required || world_changed {
+		// 1) Convert and minimize the world data.
+		// GodotConvertor.ToGail.World()
+
+		// 2) Generate new unique string value. If Godot includes unique id for each node, which is updated if they change, we can just use it, so we don't need to generate it.
+		current_state.1 = current_world_id;
+	}
+}
 
 // Move to lib.rs and use a trait to implement necessary functionalities, so the integration can be done in lib.rs
 #[derive(Debug)]
