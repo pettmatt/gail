@@ -63,6 +63,23 @@ impl Gail {
 #[godot_api]
 impl INode3D for Gail {
 	fn process(&mut self, _delta: f64) {
+		// Initialize Gail library (AI manager), so each agent instance can execute run()
+		if !self.ai_initialized {
+			// Create AI manager singleton
+			self.ai_manager = AIManager::new();
+
+			// Create Gail instances based on agent count
+			for hash in self.ai_manager.get_hashes() {
+				let mut instances = self.ai_manager.ai_instances.lock().unwrap();
+				if let Some(instance) = instances.get_mut(hash) {
+					let ai_instance = instance.gail_ai_instance.as_mut().unwrap();
+					ai_instance.set_model(HumanoidDefault);
+				};
+			}
+
+			self.ai_initialized = true;
+		}
+
 		// Create agents
 		if self.previous_amount != self.character_amount {
 			godot_print!("Gail::PropertyChanged: {:?}", self);
@@ -85,12 +102,12 @@ impl INode3D for Gail {
 
 						// Add to a group to make it easy to retrieve later
 						node.add_to_group(GAIL_AGENT_GROUP);
+						node.set_name("Testing");
 
-						// node.set_name();
 						self.base_mut().add_child(&node);
 
-						let owner = self.base().clone().upcast::<Node>();
-						node.set_owner(&owner);
+						// let owner: Gd<Node> = self.base().clone().upcast::<Node>();
+						node.set_owner(&self.base().clone().upcast::<Node>());
 
 						// For some reason the agents are not showing in the scene tree
 
@@ -105,7 +122,7 @@ impl INode3D for Gail {
 						.iter_shared() 
 					{
 						godot_print!("Child: {}", child.to_string());
-						let agent_instance = GodotAIInstance::new(Box::new(child), None);
+						let agent_instance = GodotAIInstance::new(child, None);
 						self.ai_manager.new_instance(agent_instance);
 					}
 				}
@@ -115,22 +132,6 @@ impl INode3D for Gail {
 			} else {
 				godot_print!("Gail couldn't parse JSON file: {}", file_path);
 			}
-		}
-
-		// Initialize Gail library (AI manager), so each agent instance can execute run()
-		if !self.ai_initialized {
-			// Create AI manager singleton
-			self.ai_manager = AIManager::new();
-
-			// Create Gail instances based on agent count
-			for hash in self.ai_manager.get_hashes() {
-				let mut guard = self.ai_manager.global_ai_instances.lock().unwrap();
-				// instance.
-				// let instance = self.ai_manager.get_instance(hash);
-				// instance.
-			}
-
-			self.ai_initialized = true;
 		}
 
 		// Trigger the AI for each agent
@@ -143,15 +144,18 @@ impl INode3D for Gail {
 	}
 }
 
+#[gdextension]
+unsafe impl ExtensionLibrary for Gail {}
+
 // Move to lib.rs and use a trait to implement necessary functionalities, so the integration can be done in lib.rs
 #[derive(Debug)]
 struct GodotAIInstance {
-	agent: Box<Gd<Node>>, // Pointer to Godot agent
+	agent: Gd<Node>, // Pointer to Godot agent
 	gail_ai_instance: Option<GailAIInstance<HumanoidDefault>>
 }
 
 impl AIInstance<HumanoidDefault> for GodotAIInstance {
-	type AgentNode = Box<Gd<Node>>;
+	type AgentNode = Gd<Node>;
 
 	fn new(agent: Self::AgentNode, gail_ai_instance: Option<GailAIInstance<HumanoidDefault>>) -> Self {
 		GodotAIInstance { agent, gail_ai_instance }
@@ -167,14 +171,11 @@ impl AIInstance<HumanoidDefault> for GodotAIInstance {
 impl Default for GodotAIInstance {
 	fn default() -> Self {
 		Self {
-			agent: Box::new(Node::new_alloc()),
+			agent: Node::new_alloc(),
 			gail_ai_instance: None
 		}
 	}
 }
-
-#[gdextension]
-unsafe impl ExtensionLibrary for Gail {}
 
 #[cfg(test)]
 mod tests {

@@ -25,7 +25,7 @@ pub struct AIManager<I, M: AIModel>
 where I: AIInstance<M>  {
 	hashes: Vec<String>, // Keep for now. Remove if not useful.
 	global_blackboard: Arc<Mutex<HashMap<String, String>>>,
-	pub global_ai_instances: Arc<Mutex<HashMap<String, Box<I>>>>,
+	pub ai_instances: Arc<Mutex<HashMap<String, Box<I>>>>,
 	_marker: std::marker::PhantomData<M>
 }
 
@@ -34,24 +34,24 @@ where I: AIInstance<M>, M: AIModel {
 	pub fn new() -> Self {
 		let hashes: Vec<String> = Vec::new();
 		let global_blackboard: Arc<Mutex<HashMap<String, String>>> = Arc::new(Mutex::new(HashMap::new()));
-		let global_ai_instances: Arc<Mutex<HashMap<String, Box<I>>>> = Arc::new(Mutex::new(HashMap::new()));
+		let ai_instances: Arc<Mutex<HashMap<String, Box<I>>>> = Arc::new(Mutex::new(HashMap::new()));
 
 		AIManager {
 			hashes,
 			global_blackboard,
-			global_ai_instances,
+			ai_instances,
 			_marker: std::marker::PhantomData
 		}
 	}
 
 	pub fn new_instance(&mut self, ai_instance: I) -> String { // gail_instance: GailAIInstance
 		let hash_length: usize = {
-			let instances = self.global_ai_instances.lock().unwrap();
+			let instances = self.ai_instances.lock().unwrap();
 			instances.len()
 		};
 		let hash: String = format!("ai_instance_{}", hash_length);
 
-		let mut instance_guard = self.global_ai_instances.lock().unwrap();
+		let mut instance_guard = self.ai_instances.lock().unwrap();
 		// Only insert if the key doesn't exist
 		instance_guard.entry(hash.clone()).or_insert(Box::new(ai_instance));
 
@@ -66,7 +66,7 @@ where I: AIInstance<M>, M: AIModel {
 	}
 
 	// pub fn get_instance(&self, hash: &String) -> Box<I> {
-	// 	let instance = self.global_ai_instances.lock().unwrap();
+	// 	let instance = self.ai_instances.lock().unwrap();
 	// 	instance.get(hash).cloned().expect("AI instance value")
 	// }
 }
@@ -87,7 +87,7 @@ impl<M: AIModel> GailAIInstance<M> {
 		let ai_model = None;
 		let brain = Mutex::new(HashMap::new());
 
-		Self { brain, ai_model }
+		Self { ai_model, brain }
 	}
 
 	pub fn set_model(&mut self, model: M) {
