@@ -10,10 +10,10 @@ use base::singletons::ai_manager::{AIInstance, AIManager, GailAIInstance};
 use std::fmt;
 
 mod utility;
-mod convertor;
 mod base {
 	pub mod character;
 	mod world;
+	mod convertor;
 	pub mod singletons {
 		pub mod ai_manager;
 	}
@@ -165,12 +165,12 @@ unsafe impl ExtensionLibrary for Gail {}
 fn check_if_game_world_changed(current_state: &mut (bool, i64), current_world: &Option<Gd<Node3D>>) {
 	let current_world_id = match current_world {
 		Some(ref_value) => ref_value.get("id").clone().hash(),
-		None => -1,
 		_ => -1
 	};
 
 	// World has not been passed to Gail or something weird happened
 	if current_world_id == -1 {
+		godot_print!("Gail::GameWorldChangedCheck: World has not been passed to Gail or something weird happened.");
 		return;
 	}
 
