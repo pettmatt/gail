@@ -5,6 +5,7 @@ use godot::prelude::*;
 pub struct Name {
 	first_name: String,
 	last_name: String,
+	title: String
 }
 
 pub struct Range {
@@ -21,7 +22,7 @@ pub struct Character {
 	skills: Vec<Rc<i32>>,
 	motives: Vec<i32>,
 	position: Rc<Vector3>, // Should one entity hold all of the positions?
-	hometown: Rc<Vector3>
+	hometown: Rc<Vector3> // Should important palce be referenced as a vector 3 or a string? In both cases the other value is fetched from a hash map.
 }
 
 // Reminder: https://doc.rust-lang.org/book/ch10-01-syntax.html#in-method-definitions
@@ -83,10 +84,11 @@ impl Character {
 		// Dynamically setting how many points agent is given on move_to_goal() call:
 		// The function could handle setting the route point amount by checking how many NPCs there are.
 		// With this the system gets information faster in densily populated areas, which could help NPC path finding.
+		// Or maybe it's better to give agent the power to tweak the course. Will it be too heavy with 100s of NPCs?
 
 		vectors
 	}
 
-	pub fn move_flee() {}
-	pub fn move_arrive() {}
+	pub fn flee() {}
+	pub fn move_to_position() {}
 }
