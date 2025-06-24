@@ -7,9 +7,9 @@ pub mod godot_convertor {
 		use godot::prelude::*;
 		use godot::classes::Node3D;
 
-		pub struct WorldData<'a> {
-			valid_children: Vec<&'a Gd<Node3D>>,
-			important_nodes: Vec<&'a Gd<Node3D>>
+		pub struct WorldData {
+			valid_children: Vec<Gd<Node3D>>,
+			important_nodes: Vec<Gd<Node3D>>
 		}
 
 		pub fn initialize_world_data(world_node: &Node3D) -> WorldData {
@@ -22,15 +22,15 @@ pub mod godot_convertor {
 
 			// Checks if object is Node3D, currently only buildings and obsticles should have direct Node3D type.
 			for child in children.iter_shared() {
-				let result = child.try_cast::<Node3D>();
+				let result: Result<Gd<Node3D>, Gd<Node>> = child.try_cast::<Node3D>();
 
 				if let Ok(node) = result {
-					let found = find_nodes_with_groups(node, indicators, find);
+					let found_nodes = find_nodes_with_groups(&node, &indicators, &find);
 
-					if found.len() > 0 {
-						important_nodes.append(&mut found);
+					if !found_nodes.is_empty() {
+						important_nodes.extend(found_nodes)
 					} else {
-						valid_children.push(&node);
+						valid_children.push(node);
 					}
 				}
 			};
@@ -38,27 +38,25 @@ pub mod godot_convertor {
 			WorldData { valid_children, important_nodes }
 		}
 
-		fn find_nodes_with_groups(node: Gd<Node3D>, indicator_for_deep_search: Vec<&str>, find_groups: Vec<&str>) -> Vec<Gd<Node3D>> {
+		fn find_nodes_with_groups<'a>(node: &'a Gd<Node3D>, indicator_for_deep_search: &[&str], find_groups: &[&str]) -> Vec<Gd<Node3D>> {
 			let mut result_nodes = Vec::new();
-		
-			// Check if the current node is in any of the indicator groups
-			let should_search_deeper = indicator_for_deep_search.iter().any(|&group_name| {
-				node.is_in_group(group_name)
-			});
-		
-			// If the node is in an indicator group, search its children
+
+			let should_search_deeper = indicator_for_deep_search
+				.iter()
+				.any(|&group_name| node.is_in_group(group_name));
+
 			if should_search_deeper {
 				let children = node.get_children();
 				for child in children.iter_shared() {
-					// Recursively search children
-					let mut child_results = find_nodes_with_groups(child, indicator_for_deep_search.clone(), find_groups.clone());
-					result_nodes.append(&mut child_results);
+					if let Ok(child_node) = child.try_cast::<Node3D>() {
+						let child_results = find_nodes_with_groups(&child_node, indicator_for_deep_search, find_groups);
+						result_nodes.extend(child_results);
+					}
 				}
 			}
 		
-			// Check if the current node is in any of the find groups
 			if find_groups.iter().any(|&group_name| node.is_in_group(group_name)) {
-				result_nodes.push(node);
+				result_nodes.push(node.clone());
 			}
 		
 			result_nodes
