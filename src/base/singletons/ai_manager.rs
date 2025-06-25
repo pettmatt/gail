@@ -65,6 +65,14 @@ where I: AIInstance<M>, M: AIModel {
 		&self.hashes
 	}
 
+	pub fn run(&self) {
+		let mut instance_guard = self.ai_instances.lock().unwrap();
+
+		for (key, instance) in instance_guard.iter_mut() {
+			instance.as_mut().next_agent_decision();
+		}
+	}
+
 	// pub fn get_instance(&self, hash: &String) -> Box<I> {
 	// 	let instance = self.ai_instances.lock().unwrap();
 	// 	instance.get(hash).cloned().expect("AI instance value")

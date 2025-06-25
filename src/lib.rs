@@ -116,6 +116,7 @@ impl INode3D for Gail {
 						// Add to a group to make it easy to retrieve later
 						node.add_to_group(GAIL_AGENT_GROUP);
 						node.set_name("Testing");
+						node.set_position(Vector3::new(0.0, 0.0, 0.0));
 
 						self.base_mut().add_child(&node);
 
@@ -147,9 +148,10 @@ impl INode3D for Gail {
 			}
 		}
 
-		// Trigger the AI for each agent
+		// Trigger the AI for each agent.
+		// For some reason, doesn't trigger every frame, but only when the agent count is changed.
 		if self.run_ai {
-			// self.ai_manager.run();
+			self.ai_manager.run();
 		}
 
 		check_if_game_world_changed(&mut self.game_world_processed, &self.game_world);
@@ -202,7 +204,9 @@ impl AIInstance<HumanoidDefault> for GodotAIInstance {
 		self.gail_ai_instance = Some(gail_instance);
 	}
 
-	fn next_agent_decision(&mut self) {}
+	fn next_agent_decision(&mut self) {
+		godot_print!("Next agent decision triggered");
+	}
 }
 
 impl Default for GodotAIInstance {
