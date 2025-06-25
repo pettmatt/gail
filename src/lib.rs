@@ -30,7 +30,7 @@ struct Gail {
 	base: Base<Node3D>,
 	#[export]
 	game_world: Option<Gd<Node3D>>,
-	game_world_processed: (bool, i64),
+	game_world_processed: (bool, i64), // If processed and world ID
 	#[export]
 	character_node: Option<Gd<CharacterBody3D>>,
 	#[export]
@@ -78,7 +78,7 @@ impl INode3D for Gail {
 	fn process(&mut self, _delta: f64) {
 		// Initialize Gail library (AI manager), so each agent instance can execute run()
 		if !self.ai_initialized {
-			// Create AI manager singleton
+			// Create AI manager "singleton"
 			self.ai_manager = AIManager::new();
 
 			// Create Gail instances based on agent count
@@ -159,9 +159,6 @@ impl INode3D for Gail {
 	}
 }
 
-#[gdextension]
-unsafe impl ExtensionLibrary for Gail {}
-
 fn check_if_game_world_changed(current_state: &mut (bool, i64), current_world: &Option<Gd<Node3D>>) {
 	let current_world_id = match current_world {
 		Some(ref_value) => ref_value.get("id").clone().hash(),
@@ -205,7 +202,7 @@ impl AIInstance<HumanoidDefault> for GodotAIInstance {
 		self.gail_ai_instance = Some(gail_instance);
 	}
 
-	fn generate_agent_decision(&mut self) {}
+	fn next_agent_decision(&mut self) {}
 }
 
 impl Default for GodotAIInstance {
@@ -223,12 +220,6 @@ mod tests {
 	// use crate::base::Base;
 
 	#[test]
-	fn gail_exposed_correctly() {
-		// let result = Base;
-		// assert_eq!(result, Base);
-	}
-
-	#[test]
 	fn gail_json_parsing() {
 		let file_path = "JSON/npc/unique/characters.json";
 		if let Some(json_data) = utility::json::read_json_file_godot(file_path) {
@@ -236,3 +227,6 @@ mod tests {
 		}
 	}
 }
+
+#[gdextension]
+unsafe impl ExtensionLibrary for Gail {}

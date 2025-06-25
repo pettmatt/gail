@@ -17,7 +17,7 @@ pub trait AIInstance<M: AIModel> {
 	type AgentNode;
 	fn new(agent: Self::AgentNode, gail_ai_instance: Option<GailAIInstance<M>>) -> Self;
 	fn set_gail_ai_instance(&mut self, gail_intance: GailAIInstance<M>);
-	fn generate_agent_decision(&mut self);
+	fn next_agent_decision(&mut self);
 }
 
 #[derive(Debug, Default)]
@@ -101,7 +101,7 @@ impl<M: AIModel> GailAIInstance<M> {
 			}
 
 			// let output = 0; // Just a placeholder for now
-			// value.generate_agent_decision();
+			// value.next_agent_decision();
 		};
 	}
 }
