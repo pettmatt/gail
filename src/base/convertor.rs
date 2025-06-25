@@ -4,12 +4,20 @@
 pub mod godot_convertor {
 	mod from_gail {}
 	pub mod to_gail {
+		use std::fmt;
 		use godot::prelude::*;
 		use godot::classes::Node3D;
 
+		#[derive(PartialEq, Default)]
 		pub struct WorldData {
 			valid_children: Vec<Gd<Node3D>>,
 			important_nodes: Vec<Gd<Node3D>>
+		}
+
+		impl fmt::Debug for WorldData {
+			fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+				write!(f, "WorldData Node3Ds:\n{:?},\n{:?}", self.valid_children, self.important_nodes)
+			}
 		}
 
 		pub fn initialize_world_data(world_node: &Node3D) -> WorldData {
