@@ -26,7 +26,7 @@ where I: AIInstance<M>  {
 	hashes: Vec<String>, // Keep for now. Remove if not useful.
 	global_blackboard: Arc<Mutex<HashMap<String, String>>>,
 	pub ai_instances: Arc<Mutex<HashMap<String, Box<I>>>>,
-	_marker: std::marker::PhantomData<M>
+	_marker: std::marker::PhantomData<M> // Makes sure M doesn't create an error
 }
 
 impl<I, M> AIManager<I, M>
