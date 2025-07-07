@@ -3,6 +3,7 @@ pub mod goap_ida {
 	use std::collections::HashMap;
 	use std::hash::{Hash, Hasher};
 	use std::collections::hash_map::DefaultHasher;
+	use godot::global::godot_print;
 
 	trait WorldModel: Clone + Eq + Hash {
 		fn next_action(&self) -> Option<Box<dyn Action>>;
@@ -52,6 +53,7 @@ pub mod goap_ida {
 		}
 
 		fn has(&self, world_model: &W) -> bool {
+			godot_print!("Transposition table :: has");
 			let mut hasher = DefaultHasher::new();
 			world_model.hash(&mut hasher);
 			let hash_value = hasher.finish() as usize;
@@ -60,6 +62,7 @@ pub mod goap_ida {
 		}
 
 		fn add(&mut self, world_model: W, depth: usize) {
+			godot_print!("Transpositoin table :: add");
 			let mut hasher = DefaultHasher::new();
 			world_model.hash(&mut hasher);
 			let hash_value = hasher.finish() as usize;
@@ -87,6 +90,8 @@ pub mod goap_ida {
 		let mut cutoff = heuristic.estimate(&world_model);
 		let mut transposition_table = TranspositionTable::new(1000); // Arbitrary size
 
+		godot_print!("Plan action :: started");
+
 		while cutoff >= 0.0 {
 			let (new_cutoff, action) = do_depth_first(
 				world_model.clone(),
@@ -101,6 +106,8 @@ pub mod goap_ida {
 				return Some(action);
 			}
 		}
+
+		godot_print!("Plan action :: ended");
 		None
 	}
 
@@ -117,6 +124,7 @@ pub mod goap_ida {
 		G: Goal,
 		H: Heuristic,
 	{
+		let mut search_for_plan = true;
 		let mut models: Vec<W> = Vec::with_capacity(max_depth + 1);
 		let mut actions: Vec<Box<dyn Action>> = Vec::with_capacity(max_depth);
 		let mut costs: Vec<f32> = Vec::with_capacity(max_depth);
@@ -124,8 +132,10 @@ pub mod goap_ida {
 		models.push(world_model);
 		let mut current_depth: usize = 0;
 		let mut smallest_cutoff: f32 = f32::INFINITY;
+		godot_print!("Do depth first :: 1");
 
-		while current_depth >= 0 {
+		while search_for_plan {
+			godot_print!("Do depth first :: while running");
 			if goal.is_fulfilled(&models[current_depth]) {
 				let action: &Box<dyn Action> = actions.get(0).unwrap();
 				return (cutoff, Some(action.clone_action()));
@@ -133,7 +143,13 @@ pub mod goap_ida {
 
 			// Check if we're at max depth
 			if current_depth >= max_depth {
-				current_depth -= 1;
+				// I would rather use isize rather than usize,
+				// but because it's less supported we need to do use an if.
+				if current_depth == 0 {
+					search_for_plan = false
+				} else {
+					current_depth -= 1;
+				}
 				continue;
 			}
 
@@ -144,7 +160,11 @@ pub mod goap_ida {
 				if cost < smallest_cutoff {
 					smallest_cutoff = cost;
 				}
-				current_depth -= 1;
+				if current_depth == 0 {
+					search_for_plan = false
+				} else {
+					current_depth -= 1;
+				}
 				continue;
 			}
 
@@ -157,14 +177,22 @@ pub mod goap_ida {
 				costs.push(costs[current_depth] + actions[current_depth].get_cost());
 
 				if !transposition_table.has(&models[current_depth + 1]) {
-					transposition_table.add(models[current_depth + 1].clone(), current_depth + 1);
+					transposition_table.add(
+						models[current_depth + 1].clone(),
+						current_depth + 1
+					);
 					current_depth += 1;
 				}
 			} else {
-				current_depth -= 1;
+				if current_depth == 0 {
+					search_for_plan = false
+				} else {
+					current_depth -= 1;
+				}
 			}
 		}
 
+		godot_print!("Do depth first :: ending");
 		(smallest_cutoff, None)
 	}
 
