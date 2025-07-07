@@ -1,4 +1,5 @@
 #![allow(unused)]
+use base::algorithms::decision_makers_old;
 // use convertor::GodotConvertor;
 use base::algorithms::models::Model as AIModel;
 use base::algorithms::models::humanoid::HumanoidDefault;
@@ -10,6 +11,7 @@ use base::singletons::ai_manager::{AIInstance, AIManager, GailAIInstance};
 use std::fmt;
 
 mod utility;
+mod gd_utility;
 mod base {
 	pub mod character;
 	mod world;
@@ -19,6 +21,8 @@ mod base {
 	}
 	pub mod algorithms {
 		pub mod models;
+		pub mod decision_makers;
+		pub mod decision_makers_old;
 	}
 }
 
@@ -106,27 +110,17 @@ impl INode3D for Gail {
 
 				// Spawn correct amount of nodes
 				for character in 0..self.character_amount {
-					if let Some(mut node) = self.get_character_node().clone() {
-						// Remove parent, so it can be "reparented" to Gail node.
-						// Shouldn't affect the original instance of the node.
-						if let Some(mut parent) = node.get_parent() {
-							parent.remove_child(&node);
-						}
+					// if let Some(mut node) = self.get_character_node().clone() {
+					let parent = self.game_world.clone();
+					gd_utility::node_tree::spawn_node(
+						&parent.unwrap(),
+						json_data.model_path,
+						Some(""),
+						Some(GAIL_AGENT_GROUP)
+					);
 
-						// Add to a group to make it easy to retrieve later
-						node.add_to_group(GAIL_AGENT_GROUP);
-						node.set_name("Testing");
-						node.set_position(Vector3::new(0.0, 0.0, 0.0));
-
-						self.base_mut().add_child(&node);
-
-						// let owner: Gd<Node> = self.base().clone().upcast::<Node>();
-						node.set_owner(&self.base().clone().upcast::<Node>());
-
-						// For some reason the agents are not showing in the scene tree
-
-						count = count + 1
-					}
+					count = count + 1;
+					// }
 
 					for child in self
 						.base()
@@ -186,9 +180,19 @@ fn check_if_game_world_changed(current_state: &mut (bool, i64), current_world: &
 	}
 }
 
+#[derive(Debug)]
+struct BaseStats {} // Add function that creates random stats based on if the character is unique or based on the race and job.
+
+#[derive(Debug)]
+struct AgentBlackboard {
+	base_stats: BaseStats,
+	goals: Array<i32>, // Possible goals are listed in a table, with their requirements (reach lvl x, aquire title y).
+}
+
 // Move to lib.rs and use a trait to implement necessary functionalities, so the integration can be done in lib.rs
 #[derive(Debug)]
 struct GodotAIInstance {
+	// blackboard: AgentBlackboard,
 	agent: Gd<Node>, // Pointer to Godot agent
 	gail_ai_instance: Option<GailAIInstance<HumanoidDefault>>
 }
@@ -206,6 +210,13 @@ impl AIInstance<HumanoidDefault> for GodotAIInstance {
 
 	fn next_agent_decision(&mut self) {
 		godot_print!("Next agent decision triggered");
+		// Activate decision maker logic for the agent.
+		// Get current state and
+		// Get desired goal state from agent
+		// Pass them to decision maker
+		// Make a plan
+		// When plan is made and is verified to be the best, execute it
+		decision_makers_old::goap_ida::test()
 	}
 }
 
