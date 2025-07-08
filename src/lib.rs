@@ -3,7 +3,6 @@ use base::algorithms::decision_makers_old;
 // use convertor::GodotConvertor;
 use base::algorithms::models::Model as AIModel;
 use base::algorithms::models::humanoid::HumanoidDefault;
-use godot::classes::ResourcePreloader;
 use godot::{classes::CharacterBody3D, obj::NewAlloc};
 use godot::prelude::*;
 use serde::Deserialize;
@@ -44,7 +43,7 @@ struct Gail {
 	#[export]
 	run_ai: bool,
 	ai_initialized: bool,
-	ai_manager: AIManager<GodotAIInstance, HumanoidDefault>
+	ai_manager: AIManager<GodotAIInstance<CharacterBody3D>, HumanoidDefault>
 
 	// Add dropdown menu for model enums.
 }
@@ -109,29 +108,32 @@ impl INode3D for Gail {
 				let mut count = 0;
 
 				// Spawn correct amount of nodes
-				for character in 0..self.character_amount {
-					// if let Some(mut node) = self.get_character_node().clone() {
-					let parent = self.game_world.clone();
-					gd_utility::node_tree::spawn_node(
-						&parent.unwrap(),
-						json_data.model_path,
-						Some(""),
-						Some(GAIL_AGENT_GROUP)
+				for index in 0..self.character_amount {
+					let node_name = Some("");
+					let godot_group = Some(GAIL_AGENT_GROUP);
+					let parent = self.game_world.as_mut().unwrap();
+					let mut npc_node = gd_utility::node_tree::load_node::<CharacterBody3D>(
+						parent.clone(),
+						"res://nodes/AI/base_ai_agent.tscn", //json_data.model_file_path,
 					);
 
-					count = count + 1;
-					// }
+					if let Some(mut node) = npc_node {
+						node.add_to_group(GAIL_AGENT_GROUP);
 
-					for child in self
-						.base()
-						.find_children_ex(&GString::from("*"))
-						.recursive(false)
-						.done()
-						.iter_shared() 
-					{
-						godot_print!("Child: {}", child.to_string());
-						let agent_instance = GodotAIInstance::new(child, None);
+						if let Some(node_name) = node_name {
+							node.set_name(node_name);
+						} else {
+							let sub_name = format!("node_{}", node.get("id"));
+							node.set_name(&sub_name);
+						}
+
+						node.set_position(Vector3::new(0.0, 0.0, 0.0));
+						node.set_owner(&parent.clone());
+
+						let agent_instance = GodotAIInstance::new(node, None);
 						self.ai_manager.new_instance(agent_instance);
+
+						count = count + 1;
 					}
 				}
 
@@ -145,7 +147,7 @@ impl INode3D for Gail {
 		// Trigger the AI for each agent.
 		// For some reason, doesn't trigger every frame, but only when the agent count is changed.
 		if self.run_ai {
-			self.ai_manager.run();
+			// self.ai_manager.run();
 		}
 
 		check_if_game_world_changed(&mut self.game_world_processed, &self.game_world);
@@ -191,14 +193,14 @@ struct AgentBlackboard {
 
 // Move to lib.rs and use a trait to implement necessary functionalities, so the integration can be done in lib.rs
 #[derive(Debug)]
-struct GodotAIInstance {
+struct GodotAIInstance<T: GodotClass + Inherits<Node>> {
 	// blackboard: AgentBlackboard,
-	agent: Gd<Node>, // Pointer to Godot agent
+	agent: Gd<T>, // Pointer to Godot agent
 	gail_ai_instance: Option<GailAIInstance<HumanoidDefault>>
 }
 
-impl AIInstance<HumanoidDefault> for GodotAIInstance {
-	type AgentNode = Gd<Node>;
+impl AIInstance<HumanoidDefault> for GodotAIInstance<CharacterBody3D> {
+	type AgentNode = Gd<CharacterBody3D>;
 
 	fn new(agent: Self::AgentNode, gail_ai_instance: Option<GailAIInstance<HumanoidDefault>>) -> Self {
 		GodotAIInstance { agent, gail_ai_instance }
@@ -220,10 +222,10 @@ impl AIInstance<HumanoidDefault> for GodotAIInstance {
 	}
 }
 
-impl Default for GodotAIInstance {
+impl Default for GodotAIInstance<CharacterBody3D> {
 	fn default() -> Self {
 		Self {
-			agent: Node::new_alloc(),
+			agent: CharacterBody3D::new_alloc(),
 			gail_ai_instance: None
 		}
 	}

@@ -1,43 +1,25 @@
 pub mod node_tree {
 	use std::{any::Any, error::Error};
-	use godot::{classes::{Node, Node3D}, global::godot_print, obj::NewAlloc};
+	use godot::{classes::{Node, Node3D, PackedScene}, global::godot_print, obj::{GodotClass, Inherits, NewAlloc}, tools::load};
 	use godot::builtin::Vector3;
 	use godot::obj::Gd;
 
-	pub fn spawn_node(parent_node: &Gd<Node3D>, node_model_path: &str, name: Option<&str>, group: Option<&str>) {
-		// Remove parent, so it can be "reparented" to Gail node.
-		// Shouldn't affect the original instance of the node.
-		// ----
-		// We're not using existing node as the "base", 
-		// so removing parent shouldn't be needed.
-		// if let Some(mut parent) = parent_node.get_parent() {
-		// 	parent.remove_child(&node);
-		// }
-
+	pub fn load_node<T>(mut parent_node: Gd<Node3D>, node_model_path: &str) -> Option<Gd<T>>
+	where
+		T: GodotClass + Inherits<Node>
+	{
 		// Add to a group to make it easy to retrieve later
-		let mut node = Node3D::new_alloc();
-		let gail_group = group.unwrap_or(&"");
-		let node_name = name.unwrap_or(&"");
+		let node_asset = load::<PackedScene>(node_model_path);
+		let instance = node_asset.try_instantiate_as::<Node>();
 
-		if gail_group.len() > 0 {
-			node.add_to_group(gail_group);
-		}
-		if node_name.len() > 0 {
-			node.set_name(node_name);
+		if let Some(instance) = instance {
+			let node = instance.cast::<T>();
+			parent_node.add_child(&node);
+			return (Some(node));
 		} else {
-			let sub_name = format!("node_{}", node.get("id"));
-			node.set_name(&sub_name);
+			godot_print!("Load_node::Error: Couldn't load an asset to scene tree.")
 		}
 
-		node.set_position(Vector3::new(0.0, 0.0, 0.0));
-
-		// self.base_mut().add_child(&parent_node);
-
-		// let owner: Gd<Node> = self.base().clone().upcast::<Node>();
-		node.set_owner(parent_node);
-
-		// For some reason the agents are not showing in the scene tree
-
-		godot_print!("Node spawned {}", node_model_path);
+		None
 	}
 }
