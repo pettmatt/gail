@@ -3,6 +3,8 @@ use base::algorithms::decision_makers_old;
 // use convertor::GodotConvertor;
 use base::algorithms::models::Model as AIModel;
 use base::algorithms::models::humanoid::HumanoidDefault;
+use base::character::Character;
+use gd_utility::node_tree;
 use godot::{classes::CharacterBody3D, obj::NewAlloc};
 use godot::prelude::*;
 use serde::Deserialize;
@@ -106,11 +108,22 @@ impl INode3D for Gail {
 			if let Some(json_data) = utility::json::read_json_file_godot(file_path) {
 				godot_print!("Gail::characters: {:?}", json_data);
 				let mut count = 0;
+				let mut npc_list: Vec<Gd<CharacterBody3D>> = Vec::new();
+
+				for child in self
+					.base()
+					.find_children_ex(&GString::from("*"))
+					.recursive(false)
+					.done()
+					.iter_shared()
+				{
+					if let Ok(node) = child.try_cast::<CharacterBody3D>() {
+						npc_list.push(node);
+					}
+				}
 
 				// Spawn correct amount of nodes
 				for index in 0..self.character_amount {
-					let node_name = Some("");
-					let godot_group = Some(GAIL_AGENT_GROUP);
 					let parent = self.game_world.as_mut().unwrap();
 					let mut npc_node = gd_utility::node_tree::load_node::<CharacterBody3D>(
 						parent.clone(),
@@ -118,17 +131,35 @@ impl INode3D for Gail {
 					);
 
 					if let Some(mut node) = npc_node {
-						node.add_to_group(GAIL_AGENT_GROUP);
+						let node_name = Some("");
+						let godot_group = Some(GAIL_AGENT_GROUP);
 
-						if let Some(node_name) = node_name {
-							node.set_name(node_name);
+						if let Some(name) = node_name {
+							if npc_list.iter().any(|child| child.get_name() == StringName::from(name)) {
+								node.free();
+								continue;
+							}
+						}
+
+						// Position doesn't really matter right now and
+						// by default the position is center of a scene.
+						// node.set_position(Vector3::new(0.0, 0.0, 0.0));
+
+						if let Some(group) = godot_group {
+							node.add_to_group(group);
+						}
+						if let Some(name) = node_name {
+							node.set_name(name);
 						} else {
 							let sub_name = format!("node_{}", node.get("id"));
 							node.set_name(&sub_name);
 						}
 
-						node.set_position(Vector3::new(0.0, 0.0, 0.0));
 						node.set_owner(&parent.clone());
+
+						if let Ok(n) = node.clone().try_cast::<CharacterBody3D>() {
+							npc_list.push(n);
+						}
 
 						let agent_instance = GodotAIInstance::new(node, None);
 						self.ai_manager.new_instance(agent_instance);
