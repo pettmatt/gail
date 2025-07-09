@@ -107,8 +107,8 @@ impl INode3D for Gail {
 			let file_path = "JSON/npc/unique/characters.json";
 			if let Some(json_data) = utility::json::read_json_file_godot(file_path) {
 				godot_print!("Gail::characters: {:?}", json_data);
-				let mut count = 0;
 				let mut npc_list: Vec<Gd<CharacterBody3D>> = Vec::new();
+				let mut count = 0;
 
 				for child in self
 					.base()
@@ -125,21 +125,22 @@ impl INode3D for Gail {
 				// Spawn correct amount of nodes
 				for index in 0..self.character_amount {
 					let parent = self.game_world.as_mut().unwrap();
+					let node_name = Some("");
+
+					if let Some(name) = node_name {
+						if npc_list.iter().any(|child| child.get_name() == StringName::from(name)) {
+							// To prevent creating duplicate nodes
+							continue;
+						}
+					}
+
 					let mut npc_node = gd_utility::node_tree::load_node::<CharacterBody3D>(
 						parent.clone(),
 						"res://nodes/AI/base_ai_agent.tscn", //json_data.model_file_path,
 					);
 
 					if let Some(mut node) = npc_node {
-						let node_name = Some("");
 						let godot_group = Some(GAIL_AGENT_GROUP);
-
-						if let Some(name) = node_name {
-							if npc_list.iter().any(|child| child.get_name() == StringName::from(name)) {
-								node.free();
-								continue;
-							}
-						}
 
 						// Position doesn't really matter right now and
 						// by default the position is center of a scene.
@@ -201,8 +202,8 @@ fn check_if_game_world_changed(current_state: &mut (bool, i64), current_world: &
 	}
 
 	// By default the current state has a unique number of 0, which indicates that initial processing needs to be done.
-	let initialization_required = current_state.1 == 0;
-	let world_changed = current_state.1 != current_world_id;
+	let initialization_required: bool = current_state.1 == 0;
+	let world_changed: bool = current_state.1 != current_world_id;
 
 	if initialization_required || world_changed {
 		// 1) Convert and minimize the world data.
