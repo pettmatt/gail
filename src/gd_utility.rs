@@ -6,7 +6,7 @@ pub mod node_tree {
 
 	pub fn load_node<T: GodotClass + Inherits<Node>>(
 		mut parent_node: Gd<Node3D>,
-			node_model_path: &str
+		node_model_path: &str
 	) -> Option<Gd<T>> {
 		let node_asset = load::<PackedScene>(node_model_path);
 		let instance = node_asset.try_instantiate_as::<Node>();
