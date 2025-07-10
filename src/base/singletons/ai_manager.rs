@@ -1,11 +1,15 @@
 // use lazy_static::lazy_static;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use std::fmt;
+use std::fmt::{self, Debug};
+
+use godot::classes::Node3D;
+use godot::global::godot_print;
 
 use crate::base::algorithms::models::humanoid::HumanoidDefault;
 use crate::base::algorithms::models::Models as ModelKind;
 use crate::base::algorithms::models::Model as AIModel;
+use crate::GAIL_AGENT_GROUP;
 
 // Removed for now. Checking if using managers would be cleaner.
 // lazy_static! {
@@ -24,13 +28,16 @@ pub trait AIInstance<M: AIModel> {
 pub struct AIManager<I, M: AIModel>
 where I: AIInstance<M>  {
 	hashes: Vec<String>, // Keep for now. Remove if not useful.
-	global_blackboard: Arc<Mutex<HashMap<String, String>>>,
+	pub global_blackboard: Arc<Mutex<HashMap<String, String>>>,
 	pub ai_instances: Arc<Mutex<HashMap<String, Box<I>>>>,
 	_marker: std::marker::PhantomData<M> // Makes sure M doesn't create an error
 }
 
 impl<I, M> AIManager<I, M>
-where I: AIInstance<M>, M: AIModel {
+where
+	I: AIInstance<M> + Debug,
+	M: AIModel
+{
 	pub fn new() -> Self {
 		let hashes: Vec<String> = Vec::new();
 		let global_blackboard: Arc<Mutex<HashMap<String, String>>> = Arc::new(Mutex::new(HashMap::new()));
@@ -61,16 +68,45 @@ where I: AIInstance<M>, M: AIModel {
 		hash
 	}
 
+	// Might not be needed, do more testing
+	fn initialize(&mut self, scene_root: &Node3D) {
+		// let nodes = scene_root.get_children();
+
+		// for node in nodes.iter_shared() {
+		// 	let is_in_group = node.is_in_group(GAIL_AGENT_GROUP);
+
+		// 	if is_in_group {
+		// 		let existing_instances = Vec::new();
+		// 		let guard_result = self.ai_instances.lock();
+
+		// 		if let Ok(guard) = guard_result {
+		// 			for (hash, boxed_instance) in guard.into_iter() {
+		// 				if let Ok(i) = instance.downcast::<Box<dyn AIInstance<M> + Debug>>() {
+							
+		// 				}
+		// 			}
+		// 		}
+		// 	}
+		// }
+	}
+
 	pub fn get_hashes(&self) -> &Vec<String> {
 		&self.hashes
 	}
 
 	pub fn run(&self) {
-		let mut instance_guard = self.ai_instances.lock().unwrap();
+		godot_print!("Running");
+		let mut lock = self.ai_instances.lock();
 
-		for (key, instance) in instance_guard.iter_mut() {
-			instance.as_mut().next_agent_decision();
+		if let Ok(mut instance_guard) = lock {
+			for (key, instance) in instance_guard.iter_mut() {
+				instance.as_mut().next_agent_decision();
+				godot_print!("Loop {:?} :: {}", instance, key);
+			}
+
+			godot_print!("For loop ended :: {:?}", instance_guard);
 		}
+
 	}
 
 	// pub fn get_instance(&self, hash: &String) -> Box<I> {
