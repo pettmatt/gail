@@ -5,7 +5,7 @@ use base::algorithms::models::Model as AIModel;
 use base::algorithms::models::humanoid::HumanoidDefault;
 use base::character::Character;
 use gd_utility::node_tree;
-use godot::{classes::CharacterBody3D, obj::NewAlloc};
+use godot::{classes::CharacterBody3D, classes::SceneTree, obj::NewAlloc};
 use godot::prelude::*;
 use serde::Deserialize;
 use base::singletons::ai_manager::{AIInstance, AIManager, GailAIInstance};
@@ -29,6 +29,12 @@ mod base {
 
 const GAIL_AGENT_GROUP: &str = "gail_agent_group";
 
+#[derive(Debug, Default)]
+struct AiInitialization {
+	base_init_done: bool,
+	update_needed: bool
+}
+
 #[derive(GodotClass, Debug)]
 #[class(init, tool, base=Node3D)]
 struct Gail {
@@ -37,14 +43,14 @@ struct Gail {
 	game_world: Option<Gd<Node3D>>,
 	game_world_processed: (bool, i64), // If processed and world ID
 	#[export]
-	character_node: Option<Gd<CharacterBody3D>>,
+	npc_root_node: Option<Gd<Node3D>>,
 	#[export]
 	character_amount: i32,
 	previous_amount: i32,
 	// Controls
 	#[export]
 	run_ai: bool,
-	ai_initialized: bool,
+	ai_initialized: AiInitialization,
 	ai_manager: AIManager<GodotAIInstance<CharacterBody3D>, HumanoidDefault>
 
 	// Add dropdown menu for model enums.
@@ -77,29 +83,40 @@ impl INode3D for Gail {
 	fn exit_tree(&mut self) {}
 
 	fn ready(&mut self) {
-		self.game_world_processed = (false, 0)
+		self.game_world_processed = (false, 0);
+		self.ai_initialized = AiInitialization {
+			base_init_done: false,
+			update_needed: true
+		};
 	}
 
 	fn process(&mut self, _delta: f64) {
 		// Initialize Gail library (AI manager), so each agent instance can execute run()
-		if !self.ai_initialized {
+		if !self.ai_initialized.base_init_done {
 			// Create AI manager "singleton"
 			self.ai_manager = AIManager::new();
+			godot_print!("Creating new ai manager {:?}", self.ai_manager);
 
 			// Create Gail instances based on agent count
 			for hash in self.ai_manager.get_hashes() {
 				let mut instances = self.ai_manager.ai_instances.lock().unwrap();
 				if let Some(instance) = instances.get_mut(hash) {
+					godot_print!("setting ai instance pre {:?}", instance);
 					let ai_instance = instance.gail_ai_instance.as_mut().unwrap();
 					ai_instance.set_model(HumanoidDefault);
+					godot_print!("setting ai instance {:?}", instance);
 				};
 			}
 
-			self.ai_initialized = true;
+			self.ai_initialized.base_init_done = true;
+		}
+
+		if self.previous_amount != self.character_amount {
+			self.ai_initialized.update_needed = true;
 		}
 
 		// Create agents
-		if self.previous_amount != self.character_amount {
+		if self.ai_initialized.update_needed {
 			godot_print!("Gail::PropertyChanged: {:?}", self);
 			self.previous_amount = self.character_amount;
 
@@ -125,7 +142,7 @@ impl INode3D for Gail {
 				// Spawn correct amount of nodes
 				for index in 0..self.character_amount {
 					let parent = self.game_world.as_mut().unwrap();
-					let node_name = Some("");
+					let node_name: Option<&str> = None;
 
 					if let Some(name) = node_name {
 						if npc_list.iter().any(|child| child.get_name() == StringName::from(name)) {
@@ -152,7 +169,7 @@ impl INode3D for Gail {
 						if let Some(name) = node_name {
 							node.set_name(name);
 						} else {
-							let sub_name = format!("node_{}", node.get("id"));
+							let sub_name = format!("node_{}", index + 1);
 							node.set_name(&sub_name);
 						}
 
@@ -169,7 +186,7 @@ impl INode3D for Gail {
 					}
 				}
 
-				self.ai_initialized = false;
+				self.ai_initialized.update_needed = false;
 				godot_print!("Gail created {} characters", count);
 			} else {
 				godot_print!("Gail couldn't parse JSON file: {}", file_path);
@@ -179,7 +196,7 @@ impl INode3D for Gail {
 		// Trigger the AI for each agent.
 		// For some reason, doesn't trigger every frame, but only when the agent count is changed.
 		if self.run_ai {
-			// self.ai_manager.run();
+			self.ai_manager.run();
 		}
 
 		check_if_game_world_changed(&mut self.game_world_processed, &self.game_world);
