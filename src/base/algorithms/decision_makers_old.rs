@@ -153,6 +153,7 @@ pub mod goap_ida {
 				continue;
 			}
 
+			// ERROR: Creates an error
 			let cost = heuristic.estimate(&models[current_depth]) + costs[current_depth];
 
 			// Check if we need to prune based on the cost
