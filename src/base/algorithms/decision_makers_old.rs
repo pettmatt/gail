@@ -1,8 +1,10 @@
 pub mod goap_ida {
 	// Alogrithm mimics the IDA* algorithm that was introduced in "Artificial Intelligence for games" book
 	use std::collections::HashMap;
+	use std::fmt::Debug;
 	use std::hash::{Hash, Hasher};
 	use std::collections::hash_map::DefaultHasher;
+	use godot::builtin::Callable;
 	use godot::global::godot_print;
 
 	trait WorldModel: Clone + Eq + Hash {
@@ -88,9 +90,11 @@ pub mod goap_ida {
 		H: Heuristic,
 	{
 		let mut cutoff = heuristic.estimate(&world_model);
-		let mut transposition_table = TranspositionTable::new(1000); // Arbitrary size
+		let mut transposition_table: TranspositionTable<W> = TranspositionTable::new(1000); // Arbitrary size
 
 		godot_print!("Plan action :: started");
+		godot_print!("cutoff :: {}", cutoff);
+		godot_print!("transposition_table :: {:?}", transposition_table.size);
 
 		while cutoff >= 0.0 {
 			let (new_cutoff, action) = do_depth_first(
@@ -101,7 +105,9 @@ pub mod goap_ida {
 				max_depth,
 				cutoff,
 			);
+
 			cutoff = new_cutoff;
+
 			if let Some(action) = action {
 				return Some(action);
 			}
@@ -125,44 +131,49 @@ pub mod goap_ida {
 		H: Heuristic,
 	{
 		let mut search_for_plan = true;
+		let mut costs: Vec<f32> = Vec::with_capacity(max_depth);
 		let mut models: Vec<W> = Vec::with_capacity(max_depth + 1);
 		let mut actions: Vec<Box<dyn Action>> = Vec::with_capacity(max_depth);
-		let mut costs: Vec<f32> = Vec::with_capacity(max_depth);
 
 		models.push(world_model);
 		let mut current_depth: usize = 0;
 		let mut smallest_cutoff: f32 = f32::INFINITY;
-		godot_print!("Do depth first :: 1");
 
 		while search_for_plan {
-			godot_print!("Do depth first :: while running");
 			if goal.is_fulfilled(&models[current_depth]) {
-				let action: &Box<dyn Action> = actions.get(0).unwrap();
-				return (cutoff, Some(action.clone_action()));
+				let action = actions.get(0);
+
+				if let Some(action) = action {
+					return (cutoff, Some(action.clone_action()));
+				}
 			}
 
 			// Check if we're at max depth
 			if current_depth >= max_depth {
 				// I would rather use isize rather than usize,
-				// but because it's less supported we need to do use an if.
+				// but because it's less supported we need to do use an if-statement.
 				if current_depth == 0 {
-					search_for_plan = false
+					search_for_plan = false;
 				} else {
 					current_depth -= 1;
 				}
 				continue;
 			}
 
-			// ERROR: Creates an error
-			let cost = heuristic.estimate(&models[current_depth]) + costs[current_depth];
+			let mut cost: f32 = heuristic.estimate(&models[current_depth]);
+
+			if !costs.is_empty() {
+				cost = cost + costs[current_depth];
+			}
 
 			// Check if we need to prune based on the cost
 			if cost > cutoff {
 				if cost < smallest_cutoff {
 					smallest_cutoff = cost;
 				}
+
 				if current_depth == 0 {
-					search_for_plan = false
+					search_for_plan = false;
 				} else {
 					current_depth -= 1;
 				}
@@ -186,21 +197,18 @@ pub mod goap_ida {
 				}
 			} else {
 				if current_depth == 0 {
-					search_for_plan = false
+					search_for_plan = false;
 				} else {
 					current_depth -= 1;
 				}
 			}
 		}
 
-		godot_print!("Do depth first :: ending");
 		(smallest_cutoff, None)
 	}
 
-	// Example usage with mock types
 	#[derive(Clone, Eq, PartialEq, Hash)]
 	struct MockWorldModel;
-
 	impl WorldModel for MockWorldModel {
 		fn next_action(&self) -> Option<Box<dyn Action>> {
 			None
@@ -212,15 +220,13 @@ pub mod goap_ida {
 	}
 
 	struct MockGoal;
-
 	impl Goal for MockGoal {
 		fn is_fulfilled<W: WorldModel>(&self, _world_model: &W) -> bool {
-			false
+			true
 		}
 	}
 
 	struct MockHeuristic;
-
 	impl Heuristic for MockHeuristic {
 		fn estimate<W: WorldModel>(&self, _world_model: &W) -> f32 {
 			0.0
@@ -228,12 +234,16 @@ pub mod goap_ida {
 	}
 
 	#[derive(Clone)]
-	struct MockAction;
+	struct ActionItem {
+		name: String,
+		action: Callable,
+		condition: Vec<Callable>,
+		costs: Vec<Callable>,
+		priority: i32,
+	}
 
-	impl Action for MockAction {
-		fn get_cost(&self) -> f32 {
-			1.0
-		}
+	impl Action for ActionItem {
+		fn get_cost(&self) -> f32 { 0.0 }
 
 		fn clone_action(&self) -> Box<dyn Action> {
 			Box::new(self.clone())
@@ -242,11 +252,11 @@ pub mod goap_ida {
 
 	pub fn test() {
 		let world_model = MockWorldModel;
-		let goal = MockGoal;
 		let heuristic = MockHeuristic;
 		let max_depth = 10;
+		let goal = MockGoal;
 
 		let action = plan_action(world_model, goal, heuristic, max_depth);
-		// println!("Action: {:?}", action);
+		godot_print!("Test is done")
 	}
 }

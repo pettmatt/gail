@@ -53,14 +53,20 @@ where
 
 	pub fn new_instance(&mut self, ai_instance: I) -> String { // gail_instance: GailAIInstance
 		let hash_length: usize = {
-			let instances = self.ai_instances.lock().unwrap();
-			instances.len()
+			let lock = self.ai_instances.lock();
+			if let Ok(instances) = lock {
+				instances.len()
+			} else {
+				0
+			}
 		};
 		let hash: String = format!("ai_instance_{}", hash_length);
 
-		let mut instance_guard = self.ai_instances.lock().unwrap();
-		// Only insert if the key doesn't exist
-		instance_guard.entry(hash.clone()).or_insert(Box::new(ai_instance));
+		let mut lock = self.ai_instances.lock();
+		if let Ok(mut guard) = lock {
+			// Only insert if the key doesn't exist
+			guard.entry(hash.clone()).or_insert(Box::new(ai_instance));
+		}
 
 		// To keep track what hashes we have (can be removed later)
 		self.hashes.push(hash.clone());
