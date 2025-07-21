@@ -1,11 +1,10 @@
 pub mod goap_ida_another_impl {
 	mod utility {
 		pub fn number_into_bool(number: &i32) -> bool {
-			if *number == 1 {
-				return true;
-			} else {
+			if *number == 0 {
 				return false;
 			}
+			true
 		}
 	}
 
