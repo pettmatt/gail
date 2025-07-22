@@ -1,4 +1,4 @@
-pub mod goap_ida_another_impl {
+pub mod goap_ida {
 	mod utility {
 		pub fn number_into_bool(number: &i32) -> bool {
 			if *number == 0 {
@@ -15,6 +15,7 @@ pub mod goap_ida_another_impl {
 	use std::thread::current;
 
 	trait Action {
+		fn new(effects: HashMap<String, i32>, preconditions: HashMap<String, i32>) -> Self;
 		fn is_valid<F: FnOnce(&i32) -> bool>(&self, state: &HashMap<String, i32>, property: &String, condition: F) -> bool;
 		fn get_cost(&self, state: &HashMap<String, i32>) -> i32;
 		// fn clone_action(&self) -> Box<dyn Action>;
@@ -22,17 +23,19 @@ pub mod goap_ida_another_impl {
 
 	trait Goal {
 		// When goal is fulfilled the owner could update its own value.
+		fn new(desired_state: HashMap<String, i32>) -> Self;
 		fn is_fulfilled(&self) -> bool;
 		fn get_priority(&self) -> i32;
 	}
 
 	trait Planner {
+		fn new() -> Self;
 		fn find_best_plan<G: Goal>(
 			&self,
 			state: &HashMap<String, i32>,
 			actions: &Vec<GenericAction>,
 			goal: &GenericGoal
-		) -> Option<HashMap<String, i32>>; // Collection of actions
+		) -> Option<Plan>; // Collection of actions
 		fn find_possible_plans<G: Goal>(
 			&self,
 			state: &HashMap<String, i32>,
@@ -47,7 +50,7 @@ pub mod goap_ida_another_impl {
 		fn create_plan_with_action(
 			&self,
 			state: &HashMap<String, i32>,
-			plan: &Plan,
+			plan: &mut Plan,
 			action: &GenericAction
 		) -> Plan;
 		fn is_possible_plan(
@@ -69,6 +72,10 @@ pub mod goap_ida_another_impl {
 	}
 
 	impl Action for GenericAction {
+		fn new(effects: HashMap<String, i32>, preconditions: HashMap<String, i32>) -> Self {
+			Self { effects, preconditions }
+		}
+
 		fn is_valid<F: FnOnce(&i32) -> bool>(&self, state: &HashMap<String, i32>, property: &String, condition: F) -> bool {
 			if let Some(value) = state.get(property) {
 				return condition(&value);
@@ -91,7 +98,11 @@ pub mod goap_ida_another_impl {
 		pub desired_state: HashMap<String, i32>
 	}
 
-	impl<'a> Goal for GenericGoal {
+	impl Goal for GenericGoal {
+		fn new(desired_state: HashMap<String, i32>) -> Self {
+			Self { desired_state }
+		}
+
 		fn is_fulfilled(&self) -> bool {
 			!self.desired_state.is_empty()
 		}
@@ -106,7 +117,7 @@ pub mod goap_ida_another_impl {
 	}
 
 	#[derive(Clone)]
-	struct Plan {
+	pub struct Plan {
 		cost: i32,
 		actions: Vec<GenericAction>,
 		desired_state: HashMap<String, i32>,
@@ -116,13 +127,17 @@ pub mod goap_ida_another_impl {
 	struct GenericPlanner;
 
 	impl Planner for GenericPlanner {
-		fn find_best_plan(
+		fn new() -> Self {
+			Self
+		}
+
+		fn find_best_plan<G: Goal>(
 			&self,
 			state: &HashMap<String, i32>,
 			actions: &Vec<GenericAction>,
 			goal: &GenericGoal
 		) -> Option<Plan> {
-			let plans: Vec<Plan> = self.find_possible_plans(&state, &actions, &goal);
+			let plans: Vec<Plan> = self.find_possible_plans::<G>(&state, &actions, &goal);
 			let mut best_plan: Option<Plan> = None;
 
 			for plan in plans {
@@ -141,7 +156,7 @@ pub mod goap_ida_another_impl {
 			best_plan
 		}
 
-		fn find_possible_plans(
+		fn find_possible_plans<G: Goal>(
 			&self,
 			state: &HashMap<String, i32>,
 			actions: &Vec<GenericAction>,
@@ -156,7 +171,7 @@ pub mod goap_ida_another_impl {
 			let mut possible_plans = Vec::new();
 
 			while !planning_plans.is_empty() {
-				let last_plan = planning_plans.pop().unwrap();
+				let mut last_plan = planning_plans.pop().unwrap();
 
 				for action in actions {
 					if last_plan.actions.contains(action) {
@@ -178,7 +193,7 @@ pub mod goap_ida_another_impl {
 						continue;
 					}
 
-					let plan = self.create_plan_with_action(&state, &last_plan, &action);
+					let plan = self.create_plan_with_action(&state, &mut last_plan, &action);
 					if self.is_possible_plan(&plan, &state) {
 						possible_plans.insert(possible_plans.len(), plan);
 					}
@@ -189,17 +204,23 @@ pub mod goap_ida_another_impl {
 		}
 
 		fn can_create_plan_with_action(&self, plan: &Plan, action: &GenericAction) -> bool {
-			for effect in action.effects {
+			for effect in &action.effects {
 				// I know this is going to be a little messy, but for now 
 				// let's see how far we can get with using 0 as false and 1 as true.
 				match utility::number_into_bool(&effect.1) {
 					true => {
-						if plan.desired_state != HashMap<(String, i32)>::from(effect) {
+						let mut effect_hash: HashMap<String, i32> = HashMap::new();
+						effect_hash.insert(effect.0.clone(), effect.1.clone());
+
+						if plan.desired_state != effect_hash {
 							return false;
 						}
 					},
 					false => {
-						if plan.desired_state == HashMap<(String, i32)>::from(effect) {
+						let mut effect_hash: HashMap<String, i32> = HashMap::new();
+						effect_hash.insert(effect.0.clone(), effect.1.clone());
+
+						if plan.desired_state == effect_hash {
 							return false;
 						}
 					}
@@ -263,5 +284,20 @@ pub mod goap_ida_another_impl {
 
 			true
 		}
+	}
+
+	pub fn goap_implementation(
+		state: HashMap<String, i32>,
+		effects: HashMap<String, i32>,
+		desired_state: HashMap<String, i32>,
+		preconditions: HashMap<String, i32>
+	) -> Option<Plan> {
+		let mut actions: Vec<GenericAction> = Vec::new();
+		let goal: GenericGoal = GenericGoal::new(desired_state);
+		let action: GenericAction = GenericAction::new(effects, preconditions);
+		let planner: GenericPlanner = GenericPlanner::new();
+		let best_plan: Option<Plan> = planner.find_best_plan::<GenericGoal>(&state, &actions, &goal);
+
+		best_plan
 	}
 }
