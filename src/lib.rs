@@ -12,6 +12,7 @@ use base::singletons::ai_manager::{AIInstance, AIManager, GailAIInstance};
 use std::fmt;
 
 mod utility;
+mod inspector;
 mod gd_utility;
 mod base {
 	pub mod character;
