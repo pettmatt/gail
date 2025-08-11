@@ -44,7 +44,7 @@ struct Gail {
 	game_world: Option<Gd<Node3D>>,
 	game_world_processed: (bool, i64), // If processed and world ID
 	#[export]
-	npc_root_node: Option<Gd<Node3D>>,
+	npc_root_node: NodePath,
 	#[export]
 	character_amount: i32,
 	previous_amount: i32,
@@ -140,8 +140,17 @@ impl INode3D for Gail {
 					}
 				}
 
+				let mut new_ai_instance_count = -1;
+
+				{
+					let ai_instances = &self.ai_manager.ai_instances.lock().unwrap();
+					new_ai_instance_count = self.character_amount - ai_instances.len() as i32;
+				}
+
+				godot_print!("Creating: {}", new_ai_instance_count.clone());
+
 				// Spawn correct amount of nodes
-				for index in 0..self.character_amount {
+				for index in 0..new_ai_instance_count {
 					let parent = self.game_world.as_mut().unwrap();
 					let node_name: Option<&str> = None;
 
@@ -151,19 +160,19 @@ impl INode3D for Gail {
 							continue;
 						}
 					}
-
+					
 					let mut npc_node = gd_utility::node_tree::load_node::<CharacterBody3D>(
 						parent.clone(),
 						"res://nodes/AI/base_ai_agent.tscn", //json_data.model_file_path,
 					);
-
+					
 					if let Some(mut node) = npc_node {
 						let godot_group = Some(GAIL_AGENT_GROUP);
-
+						
 						// Position doesn't really matter right now and
 						// by default the position is center of a scene.
 						// node.set_position(Vector3::new(0.0, 0.0, 0.0));
-
+						
 						if let Some(group) = godot_group {
 							node.add_to_group(group);
 						}
@@ -173,16 +182,16 @@ impl INode3D for Gail {
 							let sub_name = format!("node_{}", index + 1);
 							node.set_name(&sub_name);
 						}
-
+						
 						node.set_owner(&parent.clone());
-
+						
 						if let Ok(n) = node.clone().try_cast::<CharacterBody3D>() {
 							npc_list.push(n);
 						}
-
+						
 						let agent_instance = GodotAIInstance::new(node, None);
 						self.ai_manager.new_instance(agent_instance);
-
+						
 						count = count + 1;
 					}
 				}
