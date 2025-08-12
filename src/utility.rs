@@ -18,21 +18,11 @@ pub mod json {
 	}
 
 	pub fn read_json_file_godot(file_path: &str) -> Option<Variant> {
-		// Note: The file path starts from the root of the Godot project.
-		// Load the JSON file as a resource.
-		// let json_resource: Option<Gd<Resource>> = ResourceLoader::singleton().load(file_path);
+		if !FileAccess::file_exists(file_path) {
+			println!("File doesn't exist.");
+			return None;
+		}
 
-		// // Check if the resource was loaded successfully
-		// if let Some(resource) = json_resource {
-		// 	// Parse the resource as JSON
-		// 	let json = resource.cast::<Json>();
-		// 	// Parse the JSON data into a Variant
-		// 	let json_data: Variant = json.to_variant();
-		// 	return Some(json_data);
-		// }
-
-		// None
-		assert!(FileAccess::file_exists(file_path));
 		let file = FileAccess::open(file_path, file_access::ModeFlags::READ)?;
 		let json = file.get_as_text();
 		let mut json_object = Json::new_gd();
