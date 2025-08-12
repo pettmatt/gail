@@ -43,8 +43,8 @@ struct Gail {
 	#[export]
 	game_world: Option<Gd<Node3D>>,
 	game_world_processed: (bool, i64), // If processed and world ID
-	#[export]
-	npc_root_node: NodePath,
+	#[export(file)]
+	asset_file: GString,
 	#[export]
 	character_amount: i32,
 	previous_amount: i32,
@@ -52,7 +52,14 @@ struct Gail {
 	#[export]
 	run_ai: bool,
 	ai_initialized: AiInitialization,
-	ai_manager: AIManager<GodotAIInstance<CharacterBody3D>, HumanoidDefault>
+	ai_manager: AIManager<GodotAIInstance<CharacterBody3D>, HumanoidDefault>,
+
+	npc_count: i32,
+	npc_list: Vec<Gd<CharacterBody3D>>,
+
+	// JSON files
+	#[export(file)]
+	character_init_file: GString,
 
 	// Add dropdown menu for model enums.
 }
@@ -84,11 +91,48 @@ impl INode3D for Gail {
 	fn exit_tree(&mut self) {}
 
 	fn ready(&mut self) {
+		for child in self
+		.base()
+		.find_children_ex(&GString::from("*"))
+		.recursive(false)
+		.done()
+		.iter_shared()
+		{
+			if let Ok(node) = child.try_cast::<CharacterBody3D>() {
+				self.npc_list.push(node);
+			}
+		}
+		
+		self.character_amount = self.npc_list.len() as i32;
+		self.npc_count = self.character_amount;
+		
+		if self.npc_list.len() > 0 {
+			let mut guard = self.ai_manager.ai_instances.lock().unwrap();
+			let mut keys_to_remove: Vec<String> = Vec::new();
+
+			keys_to_remove.extend(
+				guard.iter()
+					.filter(|(_, instance)| {
+						self.npc_list.iter()
+							.all(|npc| instance.agent.get_name() != npc.get_name())
+					})
+					.map(|(key, _)| key.clone())
+			);
+
+			for name in keys_to_remove.iter() {
+				guard.remove(name);
+			}
+		}
+
 		self.game_world_processed = (false, 0);
 		self.ai_initialized = AiInitialization {
 			base_init_done: false,
 			update_needed: true
 		};
+		self.previous_amount = self.ai_manager.ai_instances.lock().unwrap().len() as i32;
+		self.npc_list = Vec::new();
+
+		godot_print!("READY {:?}", self.ai_manager);
 	}
 
 	fn process(&mut self, _delta: f64) {
@@ -122,57 +166,58 @@ impl INode3D for Gail {
 			self.previous_amount = self.character_amount;
 
 			// 1) Create hash store for Characters after character JSON is set
-			let file_path = "JSON/npc/unique/characters.json";
+			let file_path: &str = &String::from(&self.character_init_file);
 			if let Some(json_data) = utility::json::read_json_file_godot(file_path) {
 				godot_print!("Gail::characters: {:?}", json_data);
-				let mut npc_list: Vec<Gd<CharacterBody3D>> = Vec::new();
-				let mut count = 0;
 
-				for child in self
-					.base()
-					.find_children_ex(&GString::from("*"))
-					.recursive(false)
-					.done()
-					.iter_shared()
-				{
-					if let Ok(node) = child.try_cast::<CharacterBody3D>() {
-						npc_list.push(node);
-					}
-				}
-
-				let mut new_ai_instance_count = -1;
+				let mut new_ai_instance_count = 0;
 
 				{
 					let ai_instances = &self.ai_manager.ai_instances.lock().unwrap();
 					new_ai_instance_count = self.character_amount - ai_instances.len() as i32;
 				}
 
-				godot_print!("Creating: {}", new_ai_instance_count.clone());
-
 				// Spawn correct amount of nodes
-				for index in 0..new_ai_instance_count {
+				for index in 0..new_ai_instance_count.abs() {
+					if new_ai_instance_count < 0 {
+						godot_print_rich!("[b]Removing AI instances[/b]");
+						let mut ai_instances = self.ai_manager.ai_instances.lock().unwrap();
+
+						if let Some(key) = ai_instances.keys().next().cloned() {
+							godot_print!("Removed {}", &key);
+							ai_instances.remove(&key);
+						}
+
+						continue;
+					}
+
+					godot_print!("Creating: {}, {}", new_ai_instance_count, new_ai_instance_count < 0);
 					let parent = self.game_world.as_mut().unwrap();
 					let node_name: Option<&str> = None;
 
 					if let Some(name) = node_name {
-						if npc_list.iter().any(|child| child.get_name() == StringName::from(name)) {
+						let node_exists = self.npc_list.iter().any(|child|
+							child.get_name() == StringName::from(name)
+						);
+
+						if node_exists {
 							// To prevent creating duplicate nodes
 							continue;
 						}
 					}
-					
+
 					let mut npc_node = gd_utility::node_tree::load_node::<CharacterBody3D>(
 						parent.clone(),
-						"res://nodes/AI/base_ai_agent.tscn", //json_data.model_file_path,
+						&String::from(&self.asset_file), // To be changed to: json_data.model_file_path
 					);
-					
+
 					if let Some(mut node) = npc_node {
 						let godot_group = Some(GAIL_AGENT_GROUP);
-						
+
 						// Position doesn't really matter right now and
 						// by default the position is center of a scene.
 						// node.set_position(Vector3::new(0.0, 0.0, 0.0));
-						
+
 						if let Some(group) = godot_group {
 							node.add_to_group(group);
 						}
@@ -182,22 +227,22 @@ impl INode3D for Gail {
 							let sub_name = format!("node_{}", index + 1);
 							node.set_name(&sub_name);
 						}
-						
+
 						node.set_owner(&parent.clone());
-						
+
 						if let Ok(n) = node.clone().try_cast::<CharacterBody3D>() {
-							npc_list.push(n);
+							self.npc_list.push(n);
 						}
-						
+
 						let agent_instance = GodotAIInstance::new(node, None);
 						self.ai_manager.new_instance(agent_instance);
-						
-						count = count + 1;
+
+						self.npc_count = self.npc_count + 1;
 					}
 				}
 
 				self.ai_initialized.update_needed = false;
-				godot_print!("Gail created {} characters", count);
+				godot_print!("Gail created {} characters", self.npc_count);
 			} else {
 				godot_print!("Gail couldn't parse JSON file: {}", file_path);
 			}
