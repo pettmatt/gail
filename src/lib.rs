@@ -54,7 +54,6 @@ struct Gail {
 	ai_initialized: AiInitialization,
 	ai_manager: AIManager<GodotAIInstance<CharacterBody3D>, HumanoidDefault>,
 
-	npc_count: i32,
 	npc_list: Vec<Gd<CharacterBody3D>>,
 
 	// JSON files
@@ -104,11 +103,10 @@ impl INode3D for Gail {
 		}
 		
 		self.character_amount = self.npc_list.len() as i32;
-		self.npc_count = self.character_amount;
 		
 		if self.npc_list.len() > 0 {
 			let mut guard = self.ai_manager.ai_instances.lock().unwrap();
-			let mut keys_to_remove: Vec<String> = Vec::new();
+			let mut keys_to_remove: Vec<u32> = Vec::new();
 
 			keys_to_remove.extend(
 				guard.iter()
@@ -169,23 +167,46 @@ impl INode3D for Gail {
 			let file_path: &str = &String::from(&self.character_init_file);
 			if let Some(json_data) = utility::json::read_json_file_godot(file_path) {
 				godot_print!("Gail::characters: {:?}", json_data);
+				// let mut new_ai_instance_count = 0;
+				let mut npc_count = 0;
 
-				let mut new_ai_instance_count = 0;
-
-				{
-					let ai_instances = &self.ai_manager.ai_instances.lock().unwrap();
-					new_ai_instance_count = self.character_amount - ai_instances.len() as i32;
-				}
+				let new_ai_instance_count = {
+					let lock = self.ai_manager.ai_instances.lock();
+					let guard = match lock {
+						Ok(guard) => guard,
+						Err(poisoned) => {
+							godot_error!("Mutex was poisoned");
+							poisoned.into_inner()
+						}
+					};
+					self.character_amount - guard.len() as i32
+				};
 
 				// Spawn correct amount of nodes
 				for index in 0..new_ai_instance_count.abs() {
 					if new_ai_instance_count < 0 {
 						godot_print_rich!("[b]Removing AI instances[/b]");
-						let mut ai_instances = self.ai_manager.ai_instances.lock().unwrap();
 
-						if let Some(key) = ai_instances.keys().next().cloned() {
-							godot_print!("Removed {}", &key);
-							ai_instances.remove(&key);
+						let key = {
+							// Lock the Mutex and immediately drop the Result and Guard after cloning the key
+							let lock = self.ai_manager.ai_instances.lock();
+							let guard = match lock {
+								Ok(guard) => guard,
+								Err(poisoned) => {
+									godot_error!("Mutex was poisoned");
+									poisoned.into_inner()
+								}
+							};
+							guard.keys().next().cloned()
+						};
+				
+						if let Some(key) = key {
+							if let Some(parent) = self.game_world.as_mut() {
+								self.ai_manager.remove_instance(&key, parent);
+								godot_print!("Removed {}", &key);
+							} else {
+								godot_error!("Cannot remove AI instance without game world node.");
+							}
 						}
 
 						continue;
@@ -234,15 +255,15 @@ impl INode3D for Gail {
 							self.npc_list.push(n);
 						}
 
-						let agent_instance = GodotAIInstance::new(node, None);
-						self.ai_manager.new_instance(agent_instance);
+						let agent = GodotAIInstance::new(node, None);
+						self.ai_manager.new_instance(agent);
 
-						self.npc_count = self.npc_count + 1;
+						npc_count = npc_count + 1;
 					}
 				}
 
 				self.ai_initialized.update_needed = false;
-				godot_print!("Gail created {} characters", self.npc_count);
+				godot_print!("Gail created {} characters", npc_count);
 			} else {
 				godot_print!("Gail couldn't parse JSON file: {}", file_path);
 			}
@@ -323,6 +344,10 @@ impl AIInstance<HumanoidDefault> for GodotAIInstance<CharacterBody3D> {
 		// Make a plan
 		// When plan is made and is verified to be the best, execute it
 		decision_makers_old::goap_ida::test()
+	}
+
+	fn remove_agent(&mut self, parent: &mut Node3D) {
+		parent.remove_child(&self.agent);
 	}
 }
 

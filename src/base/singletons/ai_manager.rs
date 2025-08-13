@@ -3,8 +3,10 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::fmt::{self, Debug};
 
-use godot::classes::Node3D;
+use godot::prelude::{Node};
+use godot::classes::{CharacterBody3D, Node3D};
 use godot::global::godot_print;
+use godot::obj::{Gd, GodotClass, Inherits};
 
 use crate::base::algorithms::models::humanoid::HumanoidDefault;
 use crate::base::algorithms::models::Models as ModelKind;
@@ -22,14 +24,15 @@ pub trait AIInstance<M: AIModel> {
 	fn new(agent: Self::AgentNode, gail_ai_instance: Option<GailAIInstance<M>>) -> Self;
 	fn set_gail_ai_instance(&mut self, gail_intance: GailAIInstance<M>);
 	fn next_agent_decision(&mut self);
+	fn remove_agent(&mut self, parent: &mut Node3D);
 }
 
 #[derive(Debug, Default)]
 pub struct AIManager<I, M: AIModel>
 where I: AIInstance<M>  {
-	hashes: Vec<String>, // Keep for now. Remove if not useful.
+	hashes: Vec<u32>, // Keep for now. Remove if not useful.
 	pub global_blackboard: Arc<Mutex<HashMap<String, String>>>,
-	pub ai_instances: Arc<Mutex<HashMap<String, Box<I>>>>,
+	pub ai_instances: Arc<Mutex<HashMap<u32, Box<I>>>>,
 	_marker: std::marker::PhantomData<M> // Makes sure M doesn't create an error
 }
 
@@ -39,9 +42,9 @@ where
 	M: AIModel
 {
 	pub fn new() -> Self {
-		let hashes: Vec<String> = Vec::new();
+		let hashes: Vec<u32> = Vec::new();
 		let global_blackboard: Arc<Mutex<HashMap<String, String>>> = Arc::new(Mutex::new(HashMap::new()));
-		let ai_instances: Arc<Mutex<HashMap<String, Box<I>>>> = Arc::new(Mutex::new(HashMap::new()));
+		let ai_instances: Arc<Mutex<HashMap<u32, Box<I>>>> = Arc::new(Mutex::new(HashMap::new()));
 
 		AIManager {
 			hashes,
@@ -51,52 +54,47 @@ where
 		}
 	}
 
-	pub fn new_instance(&mut self, ai_instance: I) -> String { // gail_instance: GailAIInstance
-		let hash_length: usize = {
+	pub fn new_instance(&mut self, scene_instance: I) { // gail_instance: GailAIInstance
+		let hash_length: u32 = {
 			let lock = self.ai_instances.lock();
 			if let Ok(instances) = lock {
-				instances.len()
+				instances.len() as u32
 			} else {
 				0
 			}
 		};
-		let hash: String = format!("ai_instance_{}", hash_length);
+		let hash: u32 = hash_length;
 
 		let mut lock = self.ai_instances.lock();
 		if let Ok(mut guard) = lock {
 			// Only insert if the key doesn't exist
-			guard.entry(hash.clone()).or_insert(Box::new(ai_instance));
+			guard.entry(hash.clone()).or_insert(Box::new(scene_instance));
 		}
 
 		// To keep track what hashes we have (can be removed later)
-		self.hashes.push(hash.clone());
+		self.hashes.push(hash);
+	}
 
-		hash
+	pub fn remove_instance(&mut self, hash: &u32, parent: &mut Node3D) {
+		let lock = self.ai_instances.lock();
+		if let Ok(mut guard) = lock {
+			// TODO: Remove Godot Node
+			let key_value_option = guard.get_mut(&hash);
+			if let Some(instance) = key_value_option {
+				instance.remove_agent(parent);
+			}
+
+			guard.remove(hash);
+			println!("Removed instance ({})", hash);
+		} else {
+			println!("Couldn't remove an instance ({})", hash);
+		}
 	}
 
 	// Might not be needed, do more testing
-	fn initialize(&mut self, scene_root: &Node3D) {
-		// let nodes = scene_root.get_children();
+	// fn initialize(&mut self, scene_root: &Node3D) {}
 
-		// for node in nodes.iter_shared() {
-		// 	let is_in_group = node.is_in_group(GAIL_AGENT_GROUP);
-
-		// 	if is_in_group {
-		// 		let existing_instances = Vec::new();
-		// 		let guard_result = self.ai_instances.lock();
-
-		// 		if let Ok(guard) = guard_result {
-		// 			for (hash, boxed_instance) in guard.into_iter() {
-		// 				if let Ok(i) = instance.downcast::<Box<dyn AIInstance<M> + Debug>>() {
-							
-		// 				}
-		// 			}
-		// 		}
-		// 	}
-		// }
-	}
-
-	pub fn get_hashes(&self) -> &Vec<String> {
+	pub fn get_hashes(&self) -> &Vec<u32> {
 		&self.hashes
 	}
 
