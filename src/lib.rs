@@ -46,8 +46,8 @@ struct Gail {
 	#[export(file)]
 	asset_file: GString,
 	#[export]
-	character_amount: i32,
-	previous_amount: i32,
+	character_amount: u32,
+	previous_amount: u32,
 	// Controls
 	#[export]
 	run_ai: bool,
@@ -90,19 +90,26 @@ impl INode3D for Gail {
 	fn exit_tree(&mut self) {}
 
 	fn ready(&mut self) {
-		for child in self
-		.base()
-		.find_children_ex(&GString::from("*"))
-		.recursive(false)
-		.done()
-		.iter_shared()
-		{
-			if let Ok(node) = child.try_cast::<CharacterBody3D>() {
-				self.npc_list.push(node);
+		godot_print!("================================");
+		godot_print!("SELF {:?}", self);
+		godot_print!("MANAGER {:?}", self.ai_manager);
+		godot_print!("================================");
+		// Todo: Initialize the values correctly (manager).
+
+		if let Some(parent) = &self.game_world {
+			for child in parent
+			.find_children_ex(&GString::from("*"))
+			.recursive(false)
+			.done()
+			.iter_shared()
+			{
+				if let Ok(node) = child.try_cast::<CharacterBody3D>() {
+					self.npc_list.push(node);
+				}
 			}
 		}
-		
-		self.character_amount = self.npc_list.len() as i32;
+
+		self.character_amount = self.npc_list.len() as u32;
 		
 		if self.npc_list.len() > 0 {
 			let mut guard = self.ai_manager.ai_instances.lock().unwrap();
@@ -125,12 +132,15 @@ impl INode3D for Gail {
 		self.game_world_processed = (false, 0);
 		self.ai_initialized = AiInitialization {
 			base_init_done: false,
-			update_needed: true
+			update_needed: false
 		};
-		self.previous_amount = self.ai_manager.ai_instances.lock().unwrap().len() as i32;
+		self.previous_amount = self.ai_manager.ai_instances.lock().unwrap().len() as u32;
 		self.npc_list = Vec::new();
 
-		godot_print!("READY {:?}", self.ai_manager);
+		godot_print!("================================");
+		godot_print!("SELF {:?}", self);
+		godot_print!("MANAGER {:?}", self.ai_manager);
+		godot_print!("================================");
 	}
 
 	fn process(&mut self, _delta: f64) {
@@ -168,7 +178,7 @@ impl INode3D for Gail {
 			if let Some(json_data) = utility::json::read_json_file_godot(file_path) {
 				godot_print!("Gail::characters: {:?}", json_data);
 				// let mut new_ai_instance_count = 0;
-				let mut npc_count = 0;
+				let mut npc_count: i32 = 0;
 
 				let new_ai_instance_count = {
 					let lock = self.ai_manager.ai_instances.lock();
@@ -179,7 +189,7 @@ impl INode3D for Gail {
 							poisoned.into_inner()
 						}
 					};
-					self.character_amount - guard.len() as i32
+					self.character_amount as i32 - guard.len() as i32
 				};
 
 				// Spawn correct amount of nodes
