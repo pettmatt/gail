@@ -18,7 +18,7 @@ pub mod humanoid {
 		fn move_here(target: Vector3, speed: i32) -> Vector3;
 	}
 
-	#[derive(Debug, Default)]
+	#[derive(Debug, Default, Clone)]
 	pub struct HumanoidDefault;
 
 	impl Humanoid for HumanoidDefault {

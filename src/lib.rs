@@ -1,6 +1,5 @@
 #![allow(unused)]
 use base::algorithms::decision_makers_old;
-// use convertor::GodotConvertor;
 use base::algorithms::models::Model as AIModel;
 use base::algorithms::models::humanoid::HumanoidDefault;
 use base::character::Character;
@@ -95,22 +94,43 @@ impl INode3D for Gail {
 		godot_print!("MANAGER {:?}", self.ai_manager);
 		godot_print!("================================");
 		// Todo: Initialize the values correctly (manager).
+		// Manager initialized correctly and agents added correctly.
+		// Check how removing was handled, currently the already existing instances
+		// cannot be removed, and the inspector adds a new instance even if it should remove 1.
 
+		self.ai_manager = AIManager::new();
+
+		godot_print!("Here 1");
 		if let Some(parent) = &self.game_world {
+			godot_print!("Here 2, in if");
 			for child in parent
 			.find_children_ex(&GString::from("*"))
 			.recursive(false)
 			.done()
 			.iter_shared()
 			{
+				godot_print!("Here 3, in loop");
 				if let Ok(node) = child.try_cast::<CharacterBody3D>() {
-					self.npc_list.push(node);
+					godot_print!("Here 4, can be cast into character body 3D");
+					self.npc_list.push(node.clone());
+					let agent = GodotAIInstance::new(node, None);
+					self.ai_manager.new_instance(agent);
+					godot_print!("AI manager state {:?}", self.ai_manager.ai_instances);
 				}
 			}
 		}
 
+
 		self.character_amount = self.npc_list.len() as u32;
-		
+		self.previous_amount = {
+			let lock = self.ai_manager.ai_instances.lock();
+			let guard = match lock {
+				Ok(guard) => guard,
+				Err(poisoned) => poisoned.into_inner()
+			};
+			guard.len() as u32
+		};
+
 		if self.npc_list.len() > 0 {
 			let mut guard = self.ai_manager.ai_instances.lock().unwrap();
 			let mut keys_to_remove: Vec<u32> = Vec::new();
@@ -134,31 +154,36 @@ impl INode3D for Gail {
 			base_init_done: false,
 			update_needed: false
 		};
-		self.previous_amount = self.ai_manager.ai_instances.lock().unwrap().len() as u32;
-		self.npc_list = Vec::new();
 
+		let t = &self.ai_manager.ai_instances.lock().unwrap();
 		godot_print!("================================");
 		godot_print!("SELF {:?}", self);
 		godot_print!("MANAGER {:?}", self.ai_manager);
+		godot_print!("INSTANCES {:?}", t);
 		godot_print!("================================");
 	}
 
+	// Todo: when nodes are removed, they are removed in incorrect order.
 	fn process(&mut self, _delta: f64) {
 		// Initialize Gail library (AI manager), so each agent instance can execute run()
 		if !self.ai_initialized.base_init_done {
 			// Create AI manager "singleton"
-			self.ai_manager = AIManager::new();
-			godot_print!("Creating new ai manager {:?}", self.ai_manager);
+			godot_print!("Manager, which should exists {:?}", &self.ai_manager);
 
-			// Create Gail instances based on agent count
+			// Currently sets the model for each instance. Instances are created on ready stage.
+			// Should probably move to its own function which is triggered on ready and here (for new instances).
 			for hash in self.ai_manager.get_hashes() {
-				let mut instances = self.ai_manager.ai_instances.lock().unwrap();
-				if let Some(instance) = instances.get_mut(hash) {
-					godot_print!("setting ai instance pre {:?}", instance);
-					let ai_instance = instance.gail_ai_instance.as_mut().unwrap();
-					ai_instance.set_model(HumanoidDefault);
-					godot_print!("setting ai instance {:?}", instance);
+				let lock = self.ai_manager.ai_instances.lock();
+				let mut guard = match lock {
+					Ok(guard) => guard,
+					Err(poisoned) => poisoned.into_inner(),
 				};
+
+				if let Some(instance) = guard.get_mut(hash) {
+					if let Some(ai_instance) = instance.gail_ai_instance.as_mut() {
+						ai_instance.set_model(HumanoidDefault);
+					}
+				}
 			}
 
 			self.ai_initialized.base_init_done = true;
@@ -176,40 +201,42 @@ impl INode3D for Gail {
 			// 1) Create hash store for Characters after character JSON is set
 			let file_path: &str = &String::from(&self.character_init_file);
 			if let Some(json_data) = utility::json::read_json_file_godot(file_path) {
-				godot_print!("Gail::characters: {:?}", json_data);
-				// let mut new_ai_instance_count = 0;
-				let mut npc_count: i32 = 0;
+				// godot_print!("Gail::characters: {:?}", json_data);
 
-				let new_ai_instance_count = {
+				let new_ai_instance_count: i32 = {
 					let lock = self.ai_manager.ai_instances.lock();
 					let guard = match lock {
 						Ok(guard) => guard,
 						Err(poisoned) => {
-							godot_error!("Mutex was poisoned");
+							godot_print_rich!("[color=orange][b]Mutex was poisoned[/b][/color]");
 							poisoned.into_inner()
 						}
 					};
+					
+					godot_print_rich!("[color=blue]calculation check:[/color] {} ::: {:?}", &self.character_amount, &self.ai_manager);
 					self.character_amount as i32 - guard.len() as i32
 				};
 
-				// Spawn correct amount of nodes
+				godot_print!("new ai instsance count {}", new_ai_instance_count);
+
 				for index in 0..new_ai_instance_count.abs() {
+					// Removing nodes if there count is less than node amount
 					if new_ai_instance_count < 0 {
 						godot_print_rich!("[b]Removing AI instances[/b]");
 
-						let key = {
+						let key: Option<u32> = {
 							// Lock the Mutex and immediately drop the Result and Guard after cloning the key
 							let lock = self.ai_manager.ai_instances.lock();
 							let guard = match lock {
 								Ok(guard) => guard,
 								Err(poisoned) => {
-									godot_error!("Mutex was poisoned");
 									poisoned.into_inner()
 								}
 							};
+							godot_print!("manager before removing a child {}: {:?}", guard.len(), guard);
 							guard.keys().next().cloned()
 						};
-				
+
 						if let Some(key) = key {
 							if let Some(parent) = self.game_world.as_mut() {
 								self.ai_manager.remove_instance(&key, parent);
@@ -221,7 +248,8 @@ impl INode3D for Gail {
 
 						continue;
 					}
-
+					
+					// Spawn correct amount of nodes
 					godot_print!("Creating: {}, {}", new_ai_instance_count, new_ai_instance_count < 0);
 					let parent = self.game_world.as_mut().unwrap();
 					let node_name: Option<&str> = None;
@@ -267,13 +295,10 @@ impl INode3D for Gail {
 
 						let agent = GodotAIInstance::new(node, None);
 						self.ai_manager.new_instance(agent);
-
-						npc_count = npc_count + 1;
 					}
 				}
 
 				self.ai_initialized.update_needed = false;
-				godot_print!("Gail created {} characters", npc_count);
 			} else {
 				godot_print!("Gail couldn't parse JSON file: {}", file_path);
 			}
@@ -282,6 +307,7 @@ impl INode3D for Gail {
 		// Trigger the AI for each agent.
 		// For some reason, doesn't trigger every frame, but only when the agent count is changed.
 		if self.run_ai {
+			godot_print!("Running");
 			self.ai_manager.run();
 		}
 
@@ -326,12 +352,11 @@ struct AgentBlackboard {
 	goals: Array<i32>, // Possible goals are listed in a table, with their requirements (reach lvl x, aquire title y).
 }
 
-// Move to lib.rs and use a trait to implement necessary functionalities, so the integration can be done in lib.rs
 #[derive(Debug)]
-struct GodotAIInstance<T: GodotClass + Inherits<Node>> {
+pub struct GodotAIInstance<T: GodotClass + Inherits<Node>> {
 	// blackboard: AgentBlackboard,
-	agent: Gd<T>, // Pointer to Godot agent
-	gail_ai_instance: Option<GailAIInstance<HumanoidDefault>>
+	pub agent: Gd<T>, // Pointer to Godot agent
+	pub gail_ai_instance: Option<GailAIInstance<HumanoidDefault>>
 }
 
 impl AIInstance<HumanoidDefault> for GodotAIInstance<CharacterBody3D> {
@@ -366,6 +391,18 @@ impl Default for GodotAIInstance<CharacterBody3D> {
 		Self {
 			agent: CharacterBody3D::new_alloc(),
 			gail_ai_instance: None
+		}
+	}
+}
+
+impl Clone for GodotAIInstance<CharacterBody3D> {
+	fn clone(&self) -> Self {
+		let agent: Gd<CharacterBody3D> = self.agent.clone();
+		let gail_ai_instance = self.gail_ai_instance.clone();
+
+		Self {
+			agent,
+			gail_ai_instance
 		}
 	}
 }

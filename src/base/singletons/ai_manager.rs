@@ -11,6 +11,7 @@ use godot::obj::{Gd, GodotClass, Inherits};
 use crate::base::algorithms::models::humanoid::HumanoidDefault;
 use crate::base::algorithms::models::Models as ModelKind;
 use crate::base::algorithms::models::Model as AIModel;
+use crate::base::convertor::godot_convertor;
 use crate::GAIL_AGENT_GROUP;
 
 // Removed for now. Checking if using managers would be cleaner.
@@ -19,27 +20,28 @@ use crate::GAIL_AGENT_GROUP;
 // 	static ref GLOBAL_AI_INSTANCE: Mutex<HashMap<String, Box<dyn AIInstance>>> = HashMap::new(); // AI brain and agent
 // }
 
-pub trait AIInstance<M: AIModel> {
+pub trait AIInstance<M: AIModel>
+where M: Clone {
 	type AgentNode;
 	fn new(agent: Self::AgentNode, gail_ai_instance: Option<GailAIInstance<M>>) -> Self;
-	fn set_gail_ai_instance(&mut self, gail_intance: GailAIInstance<M>);
+	fn set_gail_ai_instance(&mut self, gail_instance: GailAIInstance<M>);
 	fn next_agent_decision(&mut self);
 	fn remove_agent(&mut self, parent: &mut Node3D);
 }
 
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Clone)]
 pub struct AIManager<I, M: AIModel>
-where I: AIInstance<M>  {
+where I: AIInstance<M>, M: Clone  {
 	hashes: Vec<u32>, // Keep for now. Remove if not useful.
 	pub global_blackboard: Arc<Mutex<HashMap<String, String>>>,
 	pub ai_instances: Arc<Mutex<HashMap<u32, Box<I>>>>,
-	_marker: std::marker::PhantomData<M> // Makes sure M doesn't create an error
+	_marker: std::marker::PhantomData<M>, // Makes sure M doesn't create an error
 }
 
 impl<I, M> AIManager<I, M>
 where
-	I: AIInstance<M> + Debug,
-	M: AIModel
+	I: AIInstance<M> + Debug + Clone,
+	M: AIModel + Clone
 {
 	pub fn new() -> Self {
 		let hashes: Vec<u32> = Vec::new();
@@ -54,8 +56,9 @@ where
 		}
 	}
 
-	pub fn new_instance(&mut self, scene_instance: I) { // gail_instance: GailAIInstance
-		let hash_length: u32 = {
+	pub fn new_instance(&mut self, agent: I) { // gail_instance: GailAIInstance
+		godot_print!("Adding new instance to manager");
+		let hash: u32 = {
 			let lock = self.ai_instances.lock();
 			if let Ok(instances) = lock {
 				instances.len() as u32
@@ -63,31 +66,61 @@ where
 				0
 			}
 		};
-		let hash: u32 = hash_length;
+		godot_print!("Hash {}", hash);
 
 		let mut lock = self.ai_instances.lock();
 		if let Ok(mut guard) = lock {
 			// Only insert if the key doesn't exist
-			guard.entry(hash.clone()).or_insert(Box::new(scene_instance));
+			guard.entry(hash.clone()).or_insert(Box::new(agent));
+			let t = guard.get(&hash);
+			godot_print!("we got the lock, agent should exist in hashmap: {:?}", t);
 		}
 
 		// To keep track what hashes we have (can be removed later)
 		self.hashes.push(hash);
 	}
 
+	pub fn get_instance(&mut self, hash: &u32) -> Option<Box<I>> {
+		let lock = self.ai_instances.lock();
+		let guard = match lock {
+			Ok(guard) => guard,
+			Err(poisoned) => poisoned.into_inner(),
+		};
+
+		guard.get(hash).map(|boxed| (*boxed).clone())
+	}
+
+	pub fn modify_instance(&mut self, hash: &u32, new_value: Box<I>) -> Option<Box<I>> {
+		let lock = self.ai_instances.lock();
+		let mut guard = match lock {
+			Ok(guard) => guard,
+			Err(poisoned) => poisoned.into_inner(),
+		};
+
+		let mut result: Option<Box<I>> = None;
+
+		if let std::collections::hash_map::Entry::Occupied(mut entry) = guard.entry(*hash) {
+			result = Some(new_value.clone());
+			*entry.get_mut() = new_value;
+		}
+
+		result
+	}
+
 	pub fn remove_instance(&mut self, hash: &u32, parent: &mut Node3D) {
 		let lock = self.ai_instances.lock();
-		if let Ok(mut guard) = lock {
-			// TODO: Remove Godot Node
-			let key_value_option = guard.get_mut(&hash);
-			if let Some(instance) = key_value_option {
-				instance.remove_agent(parent);
-			}
+		let mut guard = match lock {
+			Ok(guard) => guard,
+			Err(poisoned) => poisoned.into_inner(),
+		};
 
+		let key_value_option = guard.get_mut(&hash);
+		if let Some(instance) = key_value_option {
+			instance.remove_agent(parent);
 			guard.remove(hash);
-			println!("Removed instance ({})", hash);
+			godot_print!("Removed instance ({})", hash);
 		} else {
-			println!("Couldn't remove an instance ({})", hash);
+			godot_print!("Couldn't remove an instance ({})", hash);
 		}
 	}
 
@@ -122,6 +155,25 @@ where
 pub struct GailAIInstance<M: AIModel> {
 	brain: Mutex<HashMap<String, String>>,
 	ai_model: Option<M>
+}
+
+impl<M> Clone for GailAIInstance<M>
+where M: AIModel + Clone {
+	fn clone(&self) -> Self {
+		let lock = self.brain.lock();
+		let guard = match lock {
+			Ok(guard) => guard,
+			Err(poisoned) => poisoned.into_inner(),
+		};
+
+		let brain: HashMap<String, String> = guard.clone();
+		let ai_model: Option<M> = self.ai_model.clone();
+
+		Self {
+			brain: Mutex::new(brain),
+			ai_model
+		}
+	}
 }
 
 impl<M: AIModel> fmt::Debug for GailAIInstance<M> {
