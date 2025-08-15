@@ -138,10 +138,7 @@ where
 		if let Ok(mut instance_guard) = lock {
 			for (key, instance) in instance_guard.iter_mut() {
 				instance.as_mut().next_agent_decision();
-				godot_print!("Loop {:?} :: {}", instance, key);
 			}
-
-			godot_print!("For loop ended :: {:?}", instance_guard);
 		}
 
 	}

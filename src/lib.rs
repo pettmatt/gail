@@ -100,22 +100,17 @@ impl INode3D for Gail {
 
 		self.ai_manager = AIManager::new();
 
-		godot_print!("Here 1");
 		if let Some(parent) = &self.game_world {
-			godot_print!("Here 2, in if");
 			for child in parent
 			.find_children_ex(&GString::from("*"))
 			.recursive(false)
 			.done()
 			.iter_shared()
 			{
-				godot_print!("Here 3, in loop");
 				if let Ok(node) = child.try_cast::<CharacterBody3D>() {
-					godot_print!("Here 4, can be cast into character body 3D");
 					self.npc_list.push(node.clone());
 					let agent = GodotAIInstance::new(node, None);
 					self.ai_manager.new_instance(agent);
-					godot_print!("AI manager state {:?}", self.ai_manager.ai_instances);
 				}
 			}
 		}
@@ -217,8 +212,6 @@ impl INode3D for Gail {
 					self.character_amount as i32 - guard.len() as i32
 				};
 
-				godot_print!("new ai instsance count {}", new_ai_instance_count);
-
 				for index in 0..new_ai_instance_count.abs() {
 					// Removing nodes if there count is less than node amount
 					if new_ai_instance_count < 0 {
@@ -233,7 +226,7 @@ impl INode3D for Gail {
 									poisoned.into_inner()
 								}
 							};
-							godot_print!("manager before removing a child {}: {:?}", guard.len(), guard);
+
 							guard.keys().next().cloned()
 						};
 
