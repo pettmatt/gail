@@ -1,5 +1,7 @@
 # Generic AI Library (GAIL)
 
+Goal-based NPC AI (autonomy on a GOAP core). See **[GUIDE.md](GUIDE.md)** for how the system works: GOAP from first principles, the autonomy loop, module-by-module implementation notes, the JSON configuration reference, and a worked example from the test scene.
+
 Sources:
 
 - [Godot 4 binding docs](https://godot-rust.github.io/book/)

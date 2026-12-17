@@ -14,7 +14,7 @@ pub mod inspector {
 
 	struct GailInspector {
 	}
-	
+
 	#[derive(GodotClass)]
 	#[class(tool, no_init, base=EditorProperty)]
 	struct GailTestEditor {
@@ -31,7 +31,7 @@ pub mod inspector {
 			// Add handler for this button, handle_press will be define in another impl.
 			button.connect("pressed", &self.base().callable("handle_press"));
 			button.set_text("Randomize");
-	
+
 			// Save pointer to the button into struct.
 			self.button = Some(button.clone());
 			self.base_mut().add_child(&button.upcast::<Control>());
@@ -66,7 +66,7 @@ pub mod inspector {
 		// 	if self.updating {
 		// 		return;
 		// 	}
-	
+
 		// 	// Generate a new random integer between 0 and 99.
 		// 	self.current_value = rand::random::<i32>() % 100;
 		// 	self.refresh_control_text();
@@ -81,18 +81,18 @@ pub mod inspector {
 		// 		.bind()
 		// 		.get(self.get_edited_property())
 		// 		.to::<i32>();
-	
+
 		// 	if new_value == self.current_value {
 		// 		return;
 		// 	}
-	
+
 		// 	// Update the control with the new value.
 		// 	self.updating = true;
 		// 	self.current_value = new_value;
 		// 	self.refresh_control_text();
 		// 	self.updating = false;
 		// }
-	
+
 		// #[func]
 		// fn refresh_control_text(&mut self) {
 		// 	self.property_control.set_text(format!("Spawned {} NPCs", self.current_value));
